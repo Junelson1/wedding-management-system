@@ -1,5 +1,9 @@
 import type pg from 'pg';
-import { DEFAULT_SETTINGS, type Repo, type Rsvp, type RsvpInput, type Settings, type WeddingTable } from './types.js';
+import {
+  DEFAULT_SETTINGS, type FaqInput, type FaqItem, type GalleryInput, type GalleryItem,
+  type Repo, type Rsvp, type RsvpInput, type RundownInput, type RundownItem,
+  type Settings, type StoryEntry, type StoryInput, type WeddingTable, type Wish,
+} from './types.js';
 
 type Row = Record<string, unknown>;
 
@@ -20,6 +24,22 @@ function toRsvp(r: Row): Rsvp {
 
 function toTable(r: Row): WeddingTable {
   return { id: Number(r.id), name: String(r.name), capacity: Number(r.capacity) };
+}
+
+function toGallery(r: Row): GalleryItem {
+  return { id: Number(r.id), imageUrl: String(r.image_url), caption: String(r.caption ?? ''), sortOrder: Number(r.sort_order) };
+}
+function toRundown(r: Row): RundownItem {
+  return { id: Number(r.id), timeLabel: String(r.time_label ?? ''), title: String(r.title), description: String(r.description ?? ''), sortOrder: Number(r.sort_order) };
+}
+function toStory(r: Row): StoryEntry {
+  return { id: Number(r.id), dateLabel: String(r.date_label ?? ''), title: String(r.title), description: String(r.description ?? ''), imageUrl: String(r.image_url ?? ''), sortOrder: Number(r.sort_order) };
+}
+function toFaq(r: Row): FaqItem {
+  return { id: Number(r.id), question: String(r.question), answer: String(r.answer ?? ''), sortOrder: Number(r.sort_order) };
+}
+function toWish(r: Row): Wish {
+  return { id: Number(r.id), name: String(r.name), message: String(r.message), visible: Boolean(r.visible), createdAt: new Date(r.created_at as string).toISOString() };
 }
 
 export class PgRepo implements Repo {
@@ -125,5 +145,127 @@ export class PgRepo implements Repo {
       [rsvpId, tableId, tableId === null ? null : seatNumber],
     );
     return rows[0] ? toRsvp(rows[0]) : null;
+  }
+
+  // ---- Content sections ----
+  async listGallery(): Promise<GalleryItem[]> {
+    const { rows } = await this.pool.query('SELECT * FROM gallery_items ORDER BY sort_order, id');
+    return rows.map(toGallery);
+  }
+  async createGallery(input: GalleryInput): Promise<GalleryItem> {
+    const { rows } = await this.pool.query(
+      'INSERT INTO gallery_items (image_url, caption, sort_order) VALUES ($1, $2, $3) RETURNING *',
+      [input.imageUrl, input.caption, input.sortOrder],
+    );
+    return toGallery(rows[0]);
+  }
+  async updateGallery(id: number, input: GalleryInput): Promise<GalleryItem | null> {
+    const { rows } = await this.pool.query(
+      'UPDATE gallery_items SET image_url=$2, caption=$3, sort_order=$4 WHERE id=$1 RETURNING *',
+      [id, input.imageUrl, input.caption, input.sortOrder],
+    );
+    return rows[0] ? toGallery(rows[0]) : null;
+  }
+  async deleteGallery(id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query('DELETE FROM gallery_items WHERE id = $1', [id]);
+    return (rowCount ?? 0) > 0;
+  }
+
+  async listRundown(): Promise<RundownItem[]> {
+    const { rows } = await this.pool.query('SELECT * FROM rundown_items ORDER BY sort_order, id');
+    return rows.map(toRundown);
+  }
+  async createRundown(input: RundownInput): Promise<RundownItem> {
+    const { rows } = await this.pool.query(
+      'INSERT INTO rundown_items (time_label, title, description, sort_order) VALUES ($1, $2, $3, $4) RETURNING *',
+      [input.timeLabel, input.title, input.description, input.sortOrder],
+    );
+    return toRundown(rows[0]);
+  }
+  async updateRundown(id: number, input: RundownInput): Promise<RundownItem | null> {
+    const { rows } = await this.pool.query(
+      'UPDATE rundown_items SET time_label=$2, title=$3, description=$4, sort_order=$5 WHERE id=$1 RETURNING *',
+      [id, input.timeLabel, input.title, input.description, input.sortOrder],
+    );
+    return rows[0] ? toRundown(rows[0]) : null;
+  }
+  async deleteRundown(id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query('DELETE FROM rundown_items WHERE id = $1', [id]);
+    return (rowCount ?? 0) > 0;
+  }
+
+  async listStory(): Promise<StoryEntry[]> {
+    const { rows } = await this.pool.query('SELECT * FROM story_entries ORDER BY sort_order, id');
+    return rows.map(toStory);
+  }
+  async createStory(input: StoryInput): Promise<StoryEntry> {
+    const { rows } = await this.pool.query(
+      'INSERT INTO story_entries (date_label, title, description, image_url, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING *',
+      [input.dateLabel, input.title, input.description, input.imageUrl, input.sortOrder],
+    );
+    return toStory(rows[0]);
+  }
+  async updateStory(id: number, input: StoryInput): Promise<StoryEntry | null> {
+    const { rows } = await this.pool.query(
+      'UPDATE story_entries SET date_label=$2, title=$3, description=$4, image_url=$5, sort_order=$6 WHERE id=$1 RETURNING *',
+      [id, input.dateLabel, input.title, input.description, input.imageUrl, input.sortOrder],
+    );
+    return rows[0] ? toStory(rows[0]) : null;
+  }
+  async deleteStory(id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query('DELETE FROM story_entries WHERE id = $1', [id]);
+    return (rowCount ?? 0) > 0;
+  }
+
+  async listFaqs(): Promise<FaqItem[]> {
+    const { rows } = await this.pool.query('SELECT * FROM faq_items ORDER BY sort_order, id');
+    return rows.map(toFaq);
+  }
+  async createFaq(input: FaqInput): Promise<FaqItem> {
+    const { rows } = await this.pool.query(
+      'INSERT INTO faq_items (question, answer, sort_order) VALUES ($1, $2, $3) RETURNING *',
+      [input.question, input.answer, input.sortOrder],
+    );
+    return toFaq(rows[0]);
+  }
+  async updateFaq(id: number, input: FaqInput): Promise<FaqItem | null> {
+    const { rows } = await this.pool.query(
+      'UPDATE faq_items SET question=$2, answer=$3, sort_order=$4 WHERE id=$1 RETURNING *',
+      [id, input.question, input.answer, input.sortOrder],
+    );
+    return rows[0] ? toFaq(rows[0]) : null;
+  }
+  async deleteFaq(id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query('DELETE FROM faq_items WHERE id = $1', [id]);
+    return (rowCount ?? 0) > 0;
+  }
+
+  async createWish(name: string, message: string): Promise<Wish> {
+    const { rows } = await this.pool.query(
+      'INSERT INTO wishes (name, message) VALUES ($1, $2) RETURNING *',
+      [name, message],
+    );
+    return toWish(rows[0]);
+  }
+  async listVisibleWishes(): Promise<Wish[]> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM wishes WHERE visible = TRUE ORDER BY created_at DESC, id DESC LIMIT 200',
+    );
+    return rows.map(toWish);
+  }
+  async listWishes(): Promise<Wish[]> {
+    const { rows } = await this.pool.query('SELECT * FROM wishes ORDER BY created_at DESC, id DESC LIMIT 500');
+    return rows.map(toWish);
+  }
+  async setWishVisible(id: number, visible: boolean): Promise<Wish | null> {
+    const { rows } = await this.pool.query(
+      'UPDATE wishes SET visible=$2 WHERE id=$1 RETURNING *',
+      [id, visible],
+    );
+    return rows[0] ? toWish(rows[0]) : null;
+  }
+  async deleteWish(id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query('DELETE FROM wishes WHERE id = $1', [id]);
+    return (rowCount ?? 0) > 0;
   }
 }

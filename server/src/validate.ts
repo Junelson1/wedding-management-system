@@ -68,3 +68,64 @@ export function toCsv(rsvps: Rsvp[], tables: WeddingTable[]): string {
   ];
   return rows.join('\n') + '\n';
 }
+
+// ---- Content sections (gallery / rundown / story / FAQ / wishes) ----
+
+import type { FaqInput, GalleryInput, RundownInput, StoryInput } from './types.js';
+
+type Result<T> = { ok: true; value: T } | { ok: false; error: string };
+
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const sortOrder = (v: unknown) => {
+  const n = Number(v ?? 0);
+  return Number.isInteger(n) ? Math.max(-10000, Math.min(10000, n)) : 0;
+};
+const isHttpUrl = (v: string) => /^https?:\/\/\S+$/.test(v);
+
+export function validateGallery(body: unknown): Result<GalleryInput> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const imageUrl = str(b.imageUrl, 1000);
+  if (!isHttpUrl(imageUrl)) return { ok: false, error: 'A valid image URL (http/https) is required.' };
+  return { ok: true, value: { imageUrl, caption: str(b.caption, 300), sortOrder: sortOrder(b.sortOrder) } };
+}
+
+export function validateRundown(body: unknown): Result<RundownInput> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const title = str(b.title, 200);
+  if (!title) return { ok: false, error: 'Rundown title is required.' };
+  return {
+    ok: true,
+    value: { timeLabel: str(b.timeLabel, 60), title, description: str(b.description, 1000), sortOrder: sortOrder(b.sortOrder) },
+  };
+}
+
+export function validateStory(body: unknown): Result<StoryInput> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const title = str(b.title, 200);
+  if (!title) return { ok: false, error: 'Story title is required.' };
+  const imageUrl = str(b.imageUrl, 1000);
+  if (imageUrl && !isHttpUrl(imageUrl)) return { ok: false, error: 'Image URL must start with http:// or https://.' };
+  return {
+    ok: true,
+    value: {
+      dateLabel: str(b.dateLabel, 60), title,
+      description: str(b.description, 2000), imageUrl, sortOrder: sortOrder(b.sortOrder),
+    },
+  };
+}
+
+export function validateFaq(body: unknown): Result<FaqInput> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const question = str(b.question, 300);
+  if (!question) return { ok: false, error: 'FAQ question is required.' };
+  return { ok: true, value: { question, answer: str(b.answer, 2000), sortOrder: sortOrder(b.sortOrder) } };
+}
+
+export function validateWish(body: unknown): Result<{ name: string; message: string }> {
+  const b = (body ?? {}) as Record<string, unknown>;
+  const name = str(b.name, 120);
+  const message = str(b.message, 500);
+  if (!name) return { ok: false, error: 'Your name is required for a wish.' };
+  if (!message) return { ok: false, error: 'Wish message is required.' };
+  return { ok: true, value: { name, message } };
+}

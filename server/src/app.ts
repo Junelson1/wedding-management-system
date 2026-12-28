@@ -4,7 +4,10 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Repo, Settings } from './types.js';
-import { checkAssignment, tableOccupancy, toCsv, validateRsvp } from './validate.js';
+import {
+  checkAssignment, tableOccupancy, toCsv, validateFaq, validateGallery,
+  validateRsvp, validateRundown, validateStory, validateWish,
+} from './validate.js';
 
 export interface AppOptions {
   adminPassword: string;
@@ -41,7 +44,31 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
       return;
     }
     const rsvp = await repo.createRsvp(result.value);
+    // Optional wish sent together with the RSVP goes on the wishes wall.
+    const wish = (req.body as { wish?: unknown })?.wish;
+    if (typeof wish === 'string' && wish.trim()) {
+      await repo.createWish(result.value.name, wish.trim().slice(0, 500));
+    }
     res.status(201).json({ id: rsvp.id, attending: rsvp.attending });
+  }));
+
+  // Everything the public landing renders, in one call.
+  app.get('/api/content', wrap(async (_req, res) => {
+    const [settings, gallery, rundown, story, faqs, wishes] = await Promise.all([
+      repo.getSettings(), repo.listGallery(), repo.listRundown(),
+      repo.listStory(), repo.listFaqs(), repo.listVisibleWishes(),
+    ]);
+    res.json({ settings, gallery, rundown, story, faqs, wishes });
+  }));
+
+  app.post('/api/wishes', wrap(async (req, res) => {
+    const result = validateWish(req.body);
+    if (!result.ok) {
+      res.status(400).json({ error: result.error });
+      return;
+    }
+    const wish = await repo.createWish(result.value.name, result.value.message);
+    res.status(201).json(wish);
   }));
 
   // ---- Admin auth ----
@@ -67,7 +94,13 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
     const settings: Settings = {
       coupleNames: clean(b.coupleNames, 120),
       weddingDate: clean(b.weddingDate, 40),
+      countdownAt: clean(b.countdownAt, 40),
       venue: clean(b.venue, 200),
+      venueAddress: clean(b.venueAddress, 300),
+      mapsUrl: clean(b.mapsUrl, 1000),
+      dressCode: clean(b.dressCode, 300),
+      giftInfo: clean(b.giftInfo, 2000),
+      heroImageUrl: clean(b.heroImageUrl, 1000),
       rsvpDeadline: clean(b.rsvpDeadline, 40),
       message: clean(b.message, 1000),
     };
@@ -178,6 +211,79 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
 
   app.delete('/api/admin/tables/:id', wrap(async (req, res) => {
     const ok = await repo.deleteTable(Number(req.params.id));
+    res.status(ok ? 204 : 404).end();
+  }));
+
+
+  // ---- Admin content (gallery / rundown / story / FAQ) ----
+  const contentRoutes = <T,>(
+    pathName: string,
+    validate: (body: unknown) => { ok: true; value: T } | { ok: false; error: string },
+    list: () => Promise<unknown[]>,
+    create: (input: T) => Promise<unknown>,
+    update: (id: number, input: T) => Promise<unknown>,
+    remove: (id: number) => Promise<boolean>,
+  ) => {
+    app.get(`/api/admin/${pathName}`, wrap(async (_req, res) => {
+      res.json(await list());
+    }));
+    app.post(`/api/admin/${pathName}`, wrap(async (req, res) => {
+      const result = validate(req.body);
+      if (!result.ok) {
+        res.status(400).json({ error: result.error });
+        return;
+      }
+      res.status(201).json(await create(result.value));
+    }));
+    app.put(`/api/admin/${pathName}/:id`, wrap(async (req, res) => {
+      const result = validate(req.body);
+      if (!result.ok) {
+        res.status(400).json({ error: result.error });
+        return;
+      }
+      const updated = await update(Number(req.params.id), result.value);
+      if (!updated) {
+        res.status(404).json({ error: 'Item not found.' });
+        return;
+      }
+      res.json(updated);
+    }));
+    app.delete(`/api/admin/${pathName}/:id`, wrap(async (req, res) => {
+      const ok = await remove(Number(req.params.id));
+      res.status(ok ? 204 : 404).end();
+    }));
+  };
+
+  contentRoutes('gallery', validateGallery,
+    () => repo.listGallery(), (i) => repo.createGallery(i),
+    (id, i) => repo.updateGallery(id, i), (id) => repo.deleteGallery(id));
+  contentRoutes('rundown', validateRundown,
+    () => repo.listRundown(), (i) => repo.createRundown(i),
+    (id, i) => repo.updateRundown(id, i), (id) => repo.deleteRundown(id));
+  contentRoutes('story', validateStory,
+    () => repo.listStory(), (i) => repo.createStory(i),
+    (id, i) => repo.updateStory(id, i), (id) => repo.deleteStory(id));
+  contentRoutes('faqs', validateFaq,
+    () => repo.listFaqs(), (i) => repo.createFaq(i),
+    (id, i) => repo.updateFaq(id, i), (id) => repo.deleteFaq(id));
+
+  // ---- Admin wishes moderation ----
+  app.get('/api/admin/wishes', wrap(async (_req, res) => {
+    res.json(await repo.listWishes());
+  }));
+
+  app.put('/api/admin/wishes/:id', wrap(async (req, res) => {
+    const visible = (req.body as { visible?: unknown })?.visible !== false;
+    const updated = await repo.setWishVisible(Number(req.params.id), visible);
+    if (!updated) {
+      res.status(404).json({ error: 'Wish not found.' });
+      return;
+    }
+    res.json(updated);
+  }));
+
+  app.delete('/api/admin/wishes/:id', wrap(async (req, res) => {
+    const ok = await repo.deleteWish(Number(req.params.id));
     res.status(ok ? 204 : 404).end();
   }));
 
