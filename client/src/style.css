@@ -146,6 +146,20 @@ img { max-width: 100%; }
 .nav-links a.nav-rsvp { color: var(--rose-deep); border: 1px solid var(--gold); padding: 0.5rem 1.1rem 0.5rem calc(1.1rem + 0.3em); }
 .nav-links a.nav-rsvp::after { display: none; }
 .nav-links a.nav-rsvp:hover { background: var(--blush-soft); }
+/* Language switcher pill (EN | ID) */
+.lang-switch {
+  display: inline-flex; align-items: center; gap: 0.35rem; flex: none;
+  border: 1px solid rgba(194, 161, 92, 0.55); border-radius: 999px;
+  padding: 0.32rem 0.7rem; background: rgba(255, 255, 255, 0.45);
+  font-family: var(--sans); font-size: 0.7rem; letter-spacing: 0.18em;
+  color: var(--ink-soft);
+}
+.lang-switch button {
+  background: none; border: 0; padding: 0.1rem 0.15rem; cursor: pointer;
+  font: inherit; letter-spacing: inherit; color: inherit; opacity: 0.55;
+}
+.lang-switch button.active { opacity: 1; color: var(--rose-deep); font-weight: 600; }
+.lang-switch button:hover { opacity: 1; }
 
 /* ── Hero ────────────────────────────────────────────────────── */
 .hero {

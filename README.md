@@ -8,6 +8,7 @@ A deployable wedding website with:
   - **Venue** with address and Maps link, **dress code**, **gift / angpao** info, **FAQ**
   - **RSVP reply card** (name, phone/email, attending yes/no, party size, meal preference, notes, optional wish), saved to PostgreSQL
   - **Wishes wall** — guests can leave a wish with their RSVP or separately
+  - **English / Bahasa Indonesia** language switcher (EN | ID pill in the nav, remembered per guest; UI text translates, admin-entered content stays as entered, admin stays English)
   - Sections with no content yet (story, rundown, FAQ, gift info) stay hidden until filled in
 - **Admin** at `/admin` (password login) — view/search/edit/delete RSVPs, create tables with capacity, seat guests on a visual round-table plan — each table is drawn as a circle with seats around it; tap a guest then a seat to move them, tap an occupied seat to swap, drag-and-drop also works, and a party fills as many seats as its size (capacity is enforced, counting party sizes) — see unassigned guests and per-table occupancy, export the guest list as CSV, manage gallery photos (image URLs + captions), rundown items, story entries and FAQs, moderate wishes (hide/show/delete), and edit landing settings (names, date, countdown, hero image, venue/address/Maps link, dress code, gift/angpao info, RSVP deadline, message).
 

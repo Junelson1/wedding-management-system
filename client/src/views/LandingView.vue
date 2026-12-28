@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { api, MEAL_OPTIONS, type PublicContent } from '../api';
+import { lang, mealLabel, setLang, t } from '../i18n';
 // Falling-petals hero assets live at client/petals.mp4 + client/petals.jpg
 // (uploaded to GitHub there); import them so Vite emits hashed files.
 import petalsVideo from '../../petals.mp4';
@@ -29,7 +30,7 @@ const form = reactive({
 // "Junelson & Partner" -> ["Junelson", "Partner"] for the stacked hero names
 // and the J·P monogram. Falls back gracefully for a single name.
 const nameParts = computed(() => {
-  const raw = settings.value?.coupleNames?.trim() || 'Our Wedding';
+  const raw = settings.value?.coupleNames?.trim() || t.value.ourWedding;
   const parts = raw.split(/\s*(?:&|\band\b)\s*/i).filter(Boolean);
   return parts.length ? parts : [raw];
 });
@@ -45,10 +46,10 @@ const countdown = computed(() => {
   if (!Number.isFinite(target) || target <= now.value) return null;
   const diff = target - now.value;
   return [
-    { value: Math.floor(diff / 86_400_000), label: 'Days' },
-    { value: Math.floor(diff / 3_600_000) % 24, label: 'Hours' },
-    { value: Math.floor(diff / 60_000) % 60, label: 'Minutes' },
-    { value: Math.floor(diff / 1_000) % 60, label: 'Seconds' },
+    { value: Math.floor(diff / 86_400_000), label: t.value.days },
+    { value: Math.floor(diff / 3_600_000) % 24, label: t.value.hours },
+    { value: Math.floor(diff / 60_000) % 60, label: t.value.minutes },
+    { value: Math.floor(diff / 1_000) % 60, label: t.value.seconds },
   ];
 });
 
@@ -76,9 +77,9 @@ const vReveal = {
 async function load() {
   try {
     content.value = await api.content();
-    document.title = `${content.value.settings.coupleNames} — Wedding`;
+    document.title = `${content.value.settings.coupleNames} — ${t.value.wedding}`;
   } catch {
-    error.value = 'Could not load the invitation details. Please refresh.';
+    error.value = t.value.loadError;
   }
 }
 
@@ -104,7 +105,7 @@ async function submit() {
     done.value = true;
     load(); // refresh wishes wall if a wish was sent with the RSVP
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Something went wrong.';
+    error.value = lang.value === 'id' ? t.value.genericError : e instanceof Error ? e.message : t.value.genericError;
   } finally {
     submitting.value = false;
   }
@@ -121,7 +122,7 @@ async function submitWish() {
     wishDone.value = true;
     load();
   } catch (e) {
-    wishError.value = e instanceof Error ? e.message : 'Something went wrong.';
+    wishError.value = lang.value === 'id' ? t.value.genericError : e instanceof Error ? e.message : t.value.genericError;
   }
 }
 
@@ -139,15 +140,20 @@ onMounted(() => {
 
 <template>
   <main class="landing">
-    <nav class="landing-nav" aria-label="Invitation">
-      <a class="nav-monogram" href="#top" aria-label="Back to top">{{ monogram }}</a>
+    <nav class="landing-nav" :aria-label="t.invitation">
+      <a class="nav-monogram" href="#top" :aria-label="t.backToTop">{{ monogram }}</a>
       <div class="nav-links">
-        <a v-if="content?.story.length" href="#story">Story</a>
-        <a href="#gallery">Gallery</a>
-        <a v-if="content?.rundown.length" href="#rundown">Rundown</a>
-        <a href="#venue">Venue</a>
-        <a href="#wishes">Wishes</a>
+        <a v-if="content?.story.length" href="#story">{{ t.navStory }}</a>
+        <a href="#gallery">{{ t.navGallery }}</a>
+        <a v-if="content?.rundown.length" href="#rundown">{{ t.navRundown }}</a>
+        <a href="#venue">{{ t.navVenue }}</a>
+        <a href="#wishes">{{ t.navWishes }}</a>
         <a class="nav-rsvp" href="#rsvp">RSVP</a>
+        <div class="lang-switch" role="group" aria-label="Language / Bahasa">
+          <button type="button" :class="{ active: lang === 'en' }" :aria-pressed="lang === 'en'" @click="setLang('en')">EN</button>
+          <span aria-hidden="true">|</span>
+          <button type="button" :class="{ active: lang === 'id' }" :aria-pressed="lang === 'id'" @click="setLang('id')">ID</button>
+        </div>
       </div>
     </nav>
 
@@ -205,8 +211,8 @@ onMounted(() => {
 
       <div class="hero-inner" v-reveal>
         <div class="monogram" aria-hidden="true"><span>{{ monogram }}</span></div>
-        <p class="script">Together with their families</p>
-        <p class="eyebrow">Request the honour of your presence</p>
+        <p class="script">{{ t.together }}</p>
+        <p class="eyebrow">{{ t.request }}</p>
         <h1 class="hero-names">
           <template v-for="(part, i) in nameParts" :key="i">
             <span v-if="i" class="amp" aria-hidden="true">&amp;</span>
@@ -218,7 +224,7 @@ onMounted(() => {
           <img :src="settings.heroImageUrl" alt="" />
         </figure>
         <figure v-else class="hero-photo hero-figures">
-          <img :src="coupleIllustration" alt="Illustration of the groom and bride under a floral arch" />
+          <img :src="coupleIllustration" :alt="t.illustrationAlt" />
         </figure>
 
         <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
@@ -226,24 +232,24 @@ onMounted(() => {
         <p v-if="settings?.venue" class="hero-venue">{{ settings.venue }}</p>
         <p v-if="settings?.message" class="hero-message">{{ settings.message }}</p>
 
-        <div v-if="countdown" class="countdown" aria-label="Countdown to the wedding">
+        <div v-if="countdown" class="countdown" :aria-label="t.countdownAria">
           <div v-for="unit in countdown" :key="unit.label" class="count-unit">
             <strong>{{ String(unit.value).padStart(2, '0') }}</strong>
             <span>{{ unit.label }}</span>
           </div>
         </div>
 
-        <a class="btn-lux" href="#rsvp">Reply to the invitation</a>
-        <p v-if="settings?.rsvpDeadline" class="deadline">Kindly respond by {{ settings.rsvpDeadline }}</p>
+        <a class="btn-lux" href="#rsvp">{{ t.replyButton }}</a>
+        <p v-if="settings?.rsvpDeadline" class="deadline">{{ t.deadline(settings.rsvpDeadline) }}</p>
       </div>
-      <a class="scroll-cue" href="#story" aria-label="Scroll down"><span></span></a>
+      <a class="scroll-cue" href="#story" :aria-label="t.scrollDown"><span></span></a>
     </header>
 
     <!-- ── Our story ────────────────────────────────────────── -->
     <section v-if="content?.story.length" id="story" class="section">
       <div class="section-head" v-reveal>
-        <p class="script">How it began</p>
-        <h2>Our Story</h2>
+        <p class="script">{{ t.storyScript }}</p>
+        <h2>{{ t.storyHeading }}</h2>
         <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
       </div>
       <article
@@ -256,7 +262,7 @@ onMounted(() => {
         <figure class="story-photo">
           <img
             :src="entry.imageUrl || coupleIllustration"
-            :alt="entry.imageUrl ? entry.title : 'Illustration of the groom and bride under a floral arch'"
+            :alt="entry.imageUrl ? entry.title : t.illustrationAlt"
             loading="lazy"
           />
         </figure>
@@ -271,8 +277,8 @@ onMounted(() => {
     <!-- ── Gallery ──────────────────────────────────────────── -->
     <section id="gallery" class="section section-tint">
       <div class="section-head" v-reveal>
-        <p class="script">Moments</p>
-        <h2>The Gallery</h2>
+        <p class="script">{{ t.galleryScript }}</p>
+        <h2>{{ t.galleryHeading }}</h2>
         <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
       </div>
       <div v-if="content?.gallery.length" class="gallery-masonry">
@@ -280,10 +286,10 @@ onMounted(() => {
           <button
             type="button"
             class="gallery-thumb"
-            :aria-label="item.caption ? `Enlarge photo: ${item.caption}` : 'Enlarge photo'"
+            :aria-label="item.caption ? t.enlargePhotoCaption(item.caption) : t.enlargePhoto"
             @click="lightbox = { src: item.imageUrl, caption: item.caption }"
           >
-            <img :src="item.imageUrl" :alt="item.caption || 'Wedding photo'" loading="lazy" />
+            <img :src="item.imageUrl" :alt="item.caption || t.weddingPhoto" loading="lazy" />
             <span v-if="item.caption" class="gallery-caption">{{ item.caption }}</span>
           </button>
         </figure>
@@ -298,8 +304,8 @@ onMounted(() => {
     <!-- ── Rundown ──────────────────────────────────────────── -->
     <section v-if="content?.rundown.length" id="rundown" class="section">
       <div class="section-head" v-reveal>
-        <p class="script">The celebration</p>
-        <h2>Order of Events</h2>
+        <p class="script">{{ t.rundownScript }}</p>
+        <h2>{{ t.rundownHeading }}</h2>
         <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
       </div>
       <ol class="rundown">
@@ -317,22 +323,22 @@ onMounted(() => {
     <!-- ── Venue ────────────────────────────────────────────── -->
     <section id="venue" class="section section-tint">
       <div class="section-head" v-reveal>
-        <p class="script">Where</p>
-        <h2>The Venue</h2>
+        <p class="script">{{ t.venueScript }}</p>
+        <h2>{{ t.venueHeading }}</h2>
         <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
       </div>
       <div class="venue-block" v-reveal>
         <p v-if="settings?.venue" class="venue-name">{{ settings.venue }}</p>
         <p v-if="settings?.venueAddress" class="venue-address">{{ settings.venueAddress }}</p>
         <figure v-if="!settings?.venue && !settings?.venueAddress" class="venue-figures">
-          <img :src="coupleIllustration" alt="Illustration of the groom and bride under a floral arch" loading="lazy" />
+          <img :src="coupleIllustration" :alt="t.illustrationAlt" loading="lazy" />
         </figure>
         <a v-if="settings?.mapsUrl" class="btn-outline" :href="settings.mapsUrl" target="_blank" rel="noopener">
-          View on Maps
+          {{ t.viewOnMaps }}
         </a>
         <template v-if="settings?.dressCode">
           <div class="ornament small" aria-hidden="true"><span></span><i></i><span></span></div>
-          <p class="eyebrow">Dress code</p>
+          <p class="eyebrow">{{ t.dressCode }}</p>
           <p class="dress-code">{{ settings.dressCode }}</p>
         </template>
       </div>
@@ -341,8 +347,8 @@ onMounted(() => {
     <!-- ── Gift ─────────────────────────────────────────────── -->
     <section v-if="settings?.giftInfo" class="section">
       <div class="section-head" v-reveal>
-        <p class="script">With gratitude</p>
-        <h2>Wedding Gift</h2>
+        <p class="script">{{ t.giftScript }}</p>
+        <h2>{{ t.giftHeading }}</h2>
         <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
       </div>
       <p class="gift-text pre-line" v-reveal>{{ settings.giftInfo }}</p>
@@ -351,8 +357,8 @@ onMounted(() => {
     <!-- ── FAQ ──────────────────────────────────────────────── -->
     <section v-if="content?.faqs.length" class="section section-narrow">
       <div class="section-head" v-reveal>
-        <p class="script">Good to know</p>
-        <h2>Questions</h2>
+        <p class="script">{{ t.faqScript }}</p>
+        <h2>{{ t.faqHeading }}</h2>
         <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
       </div>
       <details v-for="faq in content.faqs" :key="faq.id" class="faq" v-reveal>
@@ -366,69 +372,69 @@ onMounted(() => {
       <div class="reply-card" v-reveal>
         <div v-if="done" class="thanks">
           <div class="monogram small" aria-hidden="true"><span>{{ monogram }}</span></div>
-          <p class="script">Merci</p>
-          <h2>Thank you, {{ form.name }}</h2>
-          <p v-if="form.attending">Your reply is received — we cannot wait to celebrate with you.</p>
-          <p v-else>Your reply is received. You will be dearly missed.</p>
+          <p class="script">{{ t.merci }}</p>
+          <h2>{{ t.thanksHeading(form.name) }}</h2>
+          <p v-if="form.attending">{{ t.thanksAttending }}</p>
+          <p v-else>{{ t.thanksDeclined }}</p>
         </div>
         <form v-else @submit.prevent="submit">
           <div class="section-head">
-            <p class="script">Répondez s'il vous plaît</p>
+            <p class="script">{{ t.rsvpScript }}</p>
             <h2>RSVP</h2>
             <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
-            <p v-if="settings?.rsvpDeadline" class="deadline">Kindly respond by {{ settings.rsvpDeadline }}</p>
+            <p v-if="settings?.rsvpDeadline" class="deadline">{{ t.deadline(settings.rsvpDeadline) }}</p>
           </div>
 
           <div class="field">
-            <label for="rsvp-name">Your name</label>
-            <input id="rsvp-name" v-model="form.name" required maxlength="120" autocomplete="name" placeholder="Full name" />
+            <label for="rsvp-name">{{ t.yourName }}</label>
+            <input id="rsvp-name" v-model="form.name" required maxlength="120" autocomplete="name" :placeholder="t.fullName" />
           </div>
           <div class="field">
-            <label for="rsvp-contact">Phone or email <span class="optional">optional</span></label>
-            <input id="rsvp-contact" v-model="form.contact" maxlength="160" autocomplete="email" placeholder="How we may reach you" />
+            <label for="rsvp-contact">{{ t.contact }} <span class="optional">{{ t.optional }}</span></label>
+            <input id="rsvp-contact" v-model="form.contact" maxlength="160" autocomplete="email" :placeholder="t.contactPlaceholder" />
           </div>
 
           <fieldset class="attend">
-            <legend>Will you join us?</legend>
+            <legend>{{ t.willYouJoin }}</legend>
             <div class="attend-options">
               <label class="attend-option" :class="{ chosen: form.attending }">
                 <input v-model="form.attending" type="radio" :value="true" />
-                <span class="attend-title">Joyfully Accepts</span>
-                <span class="attend-sub">Wouldn't miss it</span>
+                <span class="attend-title">{{ t.accepts }}</span>
+                <span class="attend-sub">{{ t.acceptsSub }}</span>
               </label>
               <label class="attend-option" :class="{ chosen: !form.attending }">
                 <input v-model="form.attending" type="radio" :value="false" />
-                <span class="attend-title">Regretfully Declines</span>
-                <span class="attend-sub">Celebrating from afar</span>
+                <span class="attend-title">{{ t.declines }}</span>
+                <span class="attend-sub">{{ t.declinesSub }}</span>
               </label>
             </div>
           </fieldset>
 
           <div v-if="form.attending" class="field-row">
             <div class="field">
-              <label for="rsvp-party">Party size, including you</label>
+              <label for="rsvp-party">{{ t.partySize }}</label>
               <input id="rsvp-party" v-model.number="form.partySize" type="number" min="1" max="20" required />
             </div>
             <div class="field">
-              <label for="rsvp-meal">Meal preference</label>
+              <label for="rsvp-meal">{{ t.mealPreference }}</label>
               <select id="rsvp-meal" v-model="form.mealPreference">
-                <option v-for="meal in MEAL_OPTIONS" :key="meal">{{ meal }}</option>
+                <option v-for="meal in MEAL_OPTIONS" :key="meal" :value="meal">{{ mealLabel(meal) }}</option>
               </select>
             </div>
           </div>
 
           <div v-if="form.attending" class="field">
-            <label for="rsvp-notes">Notes <span class="optional">allergies, song requests…</span></label>
+            <label for="rsvp-notes">{{ t.notes }} <span class="optional">{{ t.notesHint }}</span></label>
             <textarea id="rsvp-notes" v-model="form.notes" rows="2" maxlength="1000" />
           </div>
           <div class="field">
-            <label for="rsvp-wish">A wish for the couple <span class="optional">shown on the wishes wall</span></label>
+            <label for="rsvp-wish">{{ t.wishForCouple }} <span class="optional">{{ t.wishHint }}</span></label>
             <textarea id="rsvp-wish" v-model="form.wish" rows="2" maxlength="500" />
           </div>
 
           <p v-if="error" class="error" role="alert">{{ error }}</p>
           <button type="submit" class="btn-lux btn-submit" :disabled="submitting">
-            {{ submitting ? 'Sending…' : 'Send Reply' }}
+            {{ submitting ? t.sending : t.sendReply }}
           </button>
         </form>
       </div>
@@ -437,8 +443,8 @@ onMounted(() => {
     <!-- ── Wishes ───────────────────────────────────────────── -->
     <section id="wishes" class="section section-tint">
       <div class="section-head" v-reveal>
-        <p class="script">Words of love</p>
-        <h2>Wishes</h2>
+        <p class="script">{{ t.wishesScript }}</p>
+        <h2>{{ t.wishesHeading }}</h2>
         <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
       </div>
       <div v-if="content?.wishes.length" class="wishes-wall">
@@ -447,33 +453,33 @@ onMounted(() => {
           <footer>{{ wish.name }}</footer>
         </article>
       </div>
-      <p v-else class="muted center">No wishes yet — be the first to leave one.</p>
+      <p v-else class="muted center">{{ t.noWishes }}</p>
 
       <form class="wish-form" @submit.prevent="submitWish" v-reveal>
         <div class="field">
-          <label for="wish-name">Your name</label>
+          <label for="wish-name">{{ t.yourName }}</label>
           <input id="wish-name" v-model="wishForm.name" required maxlength="120" autocomplete="name" />
         </div>
         <div class="field">
-          <label for="wish-message">Your wish</label>
+          <label for="wish-message">{{ t.yourWish }}</label>
           <textarea id="wish-message" v-model="wishForm.message" required rows="2" maxlength="500" />
         </div>
         <p v-if="wishError" class="error" role="alert">{{ wishError }}</p>
-        <p v-if="wishDone" class="notice">Thank you — your wish is on the wall.</p>
-        <button type="submit" class="btn-outline">Leave a Wish</button>
+        <p v-if="wishDone" class="notice">{{ t.wishThanks }}</p>
+        <button type="submit" class="btn-outline">{{ t.leaveWish }}</button>
       </form>
     </section>
 
     <footer class="site-footer">
       <div class="monogram small" aria-hidden="true"><span>{{ monogram }}</span></div>
-      <p class="footer-names">{{ settings?.coupleNames || 'Our Wedding' }}</p>
+      <p class="footer-names">{{ settings?.coupleNames || t.ourWedding }}</p>
       <p v-if="settings?.weddingDate" class="footer-date">{{ settings.weddingDate }}</p>
     </footer>
 
-    <div v-if="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo" @click="lightbox = null">
-      <button type="button" class="lightbox-close" aria-label="Close photo" @click="lightbox = null">×</button>
+    <div v-if="lightbox" class="lightbox" role="dialog" aria-modal="true" :aria-label="t.photo" @click="lightbox = null">
+      <button type="button" class="lightbox-close" :aria-label="t.closePhoto" @click="lightbox = null">×</button>
       <figure @click.stop>
-        <img :src="lightbox.src" :alt="lightbox.caption || 'Wedding photo'" />
+        <img :src="lightbox.src" :alt="lightbox.caption || t.weddingPhoto" />
         <figcaption v-if="lightbox.caption">{{ lightbox.caption }}</figcaption>
       </figure>
     </div>
