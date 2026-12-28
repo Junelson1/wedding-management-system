@@ -5,6 +5,7 @@ import {
   api, MEAL_OPTIONS, setToken, type FaqItem, type GalleryItem, type Rsvp,
   type RundownItem, type Settings, type StoryEntry, type WeddingTable, type Wish,
 } from '../api';
+import RoundTable from '../components/RoundTable.vue';
 
 const router = useRouter();
 const tab = ref<'guests' | 'tables' | 'content' | 'wishes' | 'settings'>('guests');
@@ -30,6 +31,80 @@ const attending = computed(() => rsvps.value.filter((r) => r.attending));
 const totalGuests = computed(() => attending.value.reduce((s, r) => s + r.partySize, 0));
 const unassigned = computed(() => attending.value.filter((r) => r.tableId === null));
 const declined = computed(() => rsvps.value.filter((r) => !r.attending));
+
+// --- Round-table seating (tap-to-move + drag-and-drop) ---
+const selectedGuestId = ref<number | null>(null);
+const busy = ref(false);
+const selectedGuest = computed(
+  () => attending.value.find((r) => r.id === selectedGuestId.value) ?? null,
+);
+
+function selectGuest(r: Rsvp) {
+  selectedGuestId.value = selectedGuestId.value === r.id ? null : r.id;
+  error.value = '';
+  notice.value = selectedGuestId.value
+    ? `${r.name} selected — tap an empty seat to move them, an occupied seat to swap, or Unassign.`
+    : '';
+}
+
+/** Move a guest to a table/seat, or swap with the seat's occupant. */
+async function seatGuest(guest: Rsvp, table: WeddingTable, seatNumber: number | null, occupant: Rsvp | null) {
+  if (occupant && occupant.id !== guest.id) {
+    await run(() => api.swap(guest.id, occupant.id), `${guest.name} swapped with ${occupant.name}.`);
+  } else if (guest.tableId === table.id && guest.seatNumber === seatNumber) {
+    notice.value = `${guest.name} is already seated there.`;
+    return;
+  } else {
+    await run(
+      () => api.assign(guest.id, table.id, seatNumber),
+      `${guest.name} seated at ${table.name}${seatNumber ? `, seat ${seatNumber}` : ''}.`,
+    );
+  }
+  if (!error.value) selectedGuestId.value = null;
+}
+
+function onSeatTap(table: WeddingTable, seatNumber: number, occupant: Rsvp | null) {
+  if (busy.value) return;
+  const guest = selectedGuest.value;
+  if (!guest) {
+    if (occupant) selectGuest(occupant);
+    else notice.value = 'Select a guest first (tap their seat or name), then tap an empty seat.';
+    return;
+  }
+  if (occupant?.id === guest.id) { selectGuest(guest); return; }
+  void seatGuest(guest, table, seatNumber, occupant);
+}
+
+function onCentreTap(table: WeddingTable) {
+  const guest = selectedGuest.value;
+  if (!guest) {
+    notice.value = `${table.name}: ${table.occupied}/${table.capacity} seats taken. Select a guest, then tap a seat.`;
+    return;
+  }
+  void seatGuest(guest, table, null, null);
+}
+
+function onGuestDrop(guestId: number, table: WeddingTable, seatNumber: number | null, occupant: Rsvp | null) {
+  const guest = attending.value.find((r) => r.id === guestId);
+  if (guest && occupant?.id !== guest.id) void seatGuest(guest, table, seatNumber, occupant);
+}
+
+function onUnassignDrop(event: DragEvent) {
+  event.preventDefault();
+  const guestId = Number(event.dataTransfer?.getData('text/plain'));
+  const guest = attending.value.find((r) => r.id === guestId);
+  if (guest) void unassignGuest(guest);
+}
+
+async function unassignGuest(guest: Rsvp) {
+  await run(() => api.assign(guest.id, null, null), `${guest.name} unassigned.`);
+  if (!error.value) selectedGuestId.value = null;
+}
+
+function onChipDragStart(event: DragEvent, guest: Rsvp) {
+  event.dataTransfer?.setData('text/plain', String(guest.id));
+  if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+}
 
 async function load() {
   error.value = '';
@@ -64,12 +139,15 @@ function tableName(id: number | null) {
 async function run(action: () => Promise<unknown>, okMessage: string) {
   error.value = '';
   notice.value = '';
+  busy.value = true;
   try {
     await action();
     notice.value = okMessage;
     await load();
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Something went wrong.';
+  } finally {
+    busy.value = false;
   }
 }
 
@@ -263,31 +341,86 @@ function logout() {
         <button type="submit">Add table</button>
       </form>
 
-      <div v-if="unassigned.length" class="card">
-        <h2>Unassigned attending parties ({{ unassigned.length }})</h2>
-        <ul>
-          <li v-for="r in unassigned" :key="r.id">{{ r.name }} — party of {{ r.partySize }}</li>
-        </ul>
+      <div class="seating-bar card" :class="{ active: !!selectedGuest }">
+        <template v-if="selectedGuest">
+          <p>
+            <strong>{{ selectedGuest.name }}</strong>
+            (party of {{ selectedGuest.partySize }}) selected — tap an empty seat to move,
+            an occupied seat to swap, or drag them onto a seat.
+          </p>
+          <div class="row">
+            <button class="ghost" :disabled="busy" @click="unassignGuest(selectedGuest)">Unassign</button>
+            <button class="ghost" :disabled="busy" @click="selectedGuestId = null">Cancel</button>
+          </div>
+        </template>
+        <p v-else class="muted">
+          Tap a guest's seat (or an unassigned name below) to select them, then tap where they
+          should sit. Drag-and-drop works too. A party fills as many seats as its size.
+        </p>
       </div>
 
-      <div class="table-grid">
-        <article v-for="t in tables" :key="t.id" class="card">
-          <div class="row">
-            <input v-model="t.name" aria-label="Table name" />
-            <input v-model.number="t.capacity" type="number" min="1" max="100" aria-label="Capacity" class="seat" />
-          </div>
-          <p>{{ t.occupied }} / {{ t.capacity }} seats taken</p>
-          <div class="bar"><div :style="{ width: `${Math.min(100, (t.occupied / t.capacity) * 100)}%` }" /></div>
-          <ul v-if="t.guests.length">
+      <div
+        class="card unassigned-zone"
+        @dragover.prevent
+        @drop="onUnassignDrop"
+      >
+        <h2>Unassigned attending parties ({{ unassigned.length }})</h2>
+        <p v-if="unassigned.length === 0" class="muted">Everyone attending has a table. Drag a seated guest here to unassign them.</p>
+        <div v-else class="chip-row">
+          <button
+            v-for="r in unassigned"
+            :key="r.id"
+            type="button"
+            class="guest-chip"
+            :class="{ selected: selectedGuestId === r.id }"
+            :disabled="busy"
+            draggable="true"
+            @click="selectGuest(r)"
+            @dragstart="onChipDragStart($event, r)"
+          >
+            {{ r.name }} · party of {{ r.partySize }}
+          </button>
+        </div>
+      </div>
+
+      <div class="round-grid">
+        <article v-for="t in tables" :key="t.id" class="card round-card">
+          <RoundTable
+            :table="t"
+            :selected-id="selectedGuestId"
+            :busy="busy"
+            @seat-tap="onSeatTap"
+            @centre-tap="onCentreTap"
+            @guest-drop="onGuestDrop"
+          />
+          <ul v-if="t.guests.length" class="round-legend">
             <li v-for="g in t.guests" :key="g.id">
-              {{ g.name }} ({{ g.partySize }})<span v-if="g.seatNumber"> · seat {{ g.seatNumber }}</span>
+              <button
+                type="button"
+                class="legend-name"
+                :class="{ selected: selectedGuestId === g.id }"
+                :disabled="busy"
+                @click="selectGuest(g)"
+              >
+                {{ g.name }}
+              </button>
+              <span class="muted">
+                party of {{ g.partySize }}<span v-if="g.seatNumber"> · from seat {{ g.seatNumber }}</span>
+              </span>
             </li>
           </ul>
-          <p v-else class="muted">No guests yet. Current table: {{ tableName(t.id) }}</p>
-          <div class="row">
-            <button @click="saveTable(t)">Save</button>
-            <button class="ghost danger" @click="removeTable(t)">Delete</button>
-          </div>
+          <p v-else class="muted">No guests yet.</p>
+          <details class="table-edit">
+            <summary>Edit table</summary>
+            <div class="row">
+              <input v-model="t.name" aria-label="Table name" />
+              <input v-model.number="t.capacity" type="number" min="1" max="100" aria-label="Capacity" class="seat" />
+            </div>
+            <div class="row">
+              <button :disabled="busy" @click="saveTable(t)">Save</button>
+              <button class="ghost danger" :disabled="busy" @click="removeTable(t)">Delete</button>
+            </div>
+          </details>
         </article>
       </div>
     </section>

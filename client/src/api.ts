@@ -86,6 +86,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ tableId, seatNumber }),
     }),
+  swap: (aId: number, bId: number) =>
+    request<{ a: Rsvp; b: Rsvp }>('/api/admin/rsvps/swap', {
+      method: 'POST',
+      body: JSON.stringify({ aId, bId }),
+    }),
   tables: () => request<WeddingTable[]>('/api/admin/tables'),
   createTable: (name: string, capacity: number) =>
     request<WeddingTable>('/api/admin/tables', { method: 'POST', body: JSON.stringify({ name, capacity }) }),
