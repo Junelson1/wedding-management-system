@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { api, MEAL_OPTIONS, type PublicContent } from '../api';
+// Falling-petals hero assets live at client/petals.mp4 + client/petals.jpg
+// (uploaded to GitHub there); import them so Vite emits hashed files.
+import petalsVideo from '../../petals.mp4';
+import petalsPoster from '../../petals.jpg';
 
 const content = ref<PublicContent | null>(null);
 const settings = computed(() => content.value?.settings ?? null);
@@ -117,6 +121,15 @@ async function submitWish() {
 }
 
 const lightbox = ref<{ src: string; caption: string } | null>(null);
+
+// Falling-petals hero video. CSS hides it under prefers-reduced-motion
+// (poster shows instead); also pause it there so it never plays unseen.
+const heroVideo = ref<HTMLVideoElement | null>(null);
+onMounted(() => {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    heroVideo.value?.pause();
+  }
+});
 </script>
 
 <template>
@@ -135,6 +148,23 @@ const lightbox = ref<{ src: string; caption: string } | null>(null);
 
     <!-- ── Hero ─────────────────────────────────────────────── -->
     <header id="top" class="hero">
+      <!-- Real falling-petals video background (muted loop); poster is the
+           still shown before load and under prefers-reduced-motion. -->
+      <img class="hero-poster" :src="petalsPoster" alt="" aria-hidden="true" />
+      <video
+        ref="heroVideo"
+        class="hero-video"
+        :src="petalsVideo"
+        :poster="petalsPoster"
+        autoplay
+        muted
+        loop
+        playsinline
+        preload="auto"
+        aria-hidden="true"
+        tabindex="-1"
+      ></video>
+      <div class="hero-veil" aria-hidden="true"></div>
       <svg class="floral floral-tl" viewBox="0 0 220 220" aria-hidden="true">
         <g fill="none" stroke="currentColor" stroke-width="1">
           <path d="M6 214 C10 130 40 60 110 22 C150 2 190 0 214 6" opacity=".55" />
