@@ -206,19 +206,18 @@ img { max-width: 100%; }
 }
 .hero-poster { z-index: 0; }
 .hero-video { z-index: 0; opacity: 0.55; }
-/* Real couple cutout (portrait, heads near the top of the frame) as
-   hero background: anchored bottom-centre, full length, sized so the
-   heads stay clear of the names above and the date/countdown overlay
-   only the lower legs. Cream ground fades into petals/veil via mask. */
-/* Circular floral wreath framing the couple: prominent gold circle
-   with large pastel flower clusters all around, centred behind the
-   figures in the lower hero. Sits above the veil so it stays vivid. */
+/* Real couple cutout (transparent PNG, portrait, heads near the top
+   of the frame) as hero background: anchored bottom-centre, sized so
+   the heads stay clear of the names above. No blend/mask needed —
+   the PNG alpha lets petals and veil show around the figures. */
+/* Generated flower-circle wreath (transparent PNG) framing the
+   couple, centred behind the figures in the lower hero. */
 .hero-flower-circle {
   position: absolute; left: 50%; bottom: -4svh; z-index: 1;
   transform: translateX(-50%);
   height: min(76svh, 94vw); width: min(76svh, 94vw);
+  object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 14px 34px rgba(156, 68, 101, 0.28));
 }
 .hero-bg-figure {
   position: absolute; left: 50%; bottom: 0; z-index: 2;
@@ -226,14 +225,6 @@ img { max-width: 100%; }
   height: min(64svh, 100%); width: auto; max-width: 92vw;
   object-fit: contain; object-position: 50% 100%;
   pointer-events: none;
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0, #000 7%, #000 95%, transparent 100%),
-    linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent 0, #000 7%, #000 95%, transparent 100%),
-    linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
-  mask-composite: intersect;
 }
 @media (max-aspect-ratio: 4 / 5) {
   /* Portrait phones: arch fills the width, couple big inside it,

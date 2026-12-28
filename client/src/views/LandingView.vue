@@ -11,12 +11,16 @@ import petalsPoster from '../../petals.jpg';
 // .jpg name — browsers decode by content). Still fills gallery/story/
 // venue placeholders; admin-set photos take precedence.
 import coupleIllustration from '../../hero-couple.jpg';
-// Real couple cutout on cream (client/hero-bg.jpg, uploaded to
-// GitHub there). This is the hero background figure unless an admin
-// hero photo is set.
-import couplePhoto from '../../hero-bg.jpg';
+// Real couple cutout, transparent PNG (client/hero.png, uploaded
+// to GitHub there). This is the hero background figure unless an
+// admin hero photo is set.
+import couplePhoto from '../../hero.png';
 // Stylish JQ monogram (client/JQ.jpg, uploaded to GitHub there).
 import monogramImage from '../../JQ.jpg';
+// Generated pastel flower-circle wreath, transparent PNG
+// (client/flower.png, uploaded to GitHub there) framing the
+// couple in the hero.
+import flowerCircle from '../../flower.png';
 
 const content = ref<PublicContent | null>(null);
 const settings = computed(() => content.value?.settings ?? null);
@@ -202,47 +206,10 @@ onMounted(() => {
         tabindex="-1"
       ></video>
       <div class="hero-veil" aria-hidden="true"></div>
-      <!-- Prominent circular floral wreath framing the couple:
-           double gold circle with large pastel rose/lavender/peach
-           clusters all the way around, like the in-app invitation. -->
-      <svg class="hero-flower-circle" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-        <defs>
-          <g id="wreath-flower-a">
-            <ellipse cx="-24" cy="10" rx="20" ry="8" fill="#8fae87" transform="rotate(-32 -24 10)" />
-            <ellipse cx="24" cy="12" rx="19" ry="8" fill="#7d9c78" transform="rotate(28 24 12)" />
-            <circle cx="-15" cy="-5" r="18" fill="#efa9c2" />
-            <circle cx="15" cy="-7" r="16" fill="#cdbcf0" />
-            <circle cx="0" cy="9" r="19" fill="#f5bfd2" />
-            <circle cx="0" cy="9" r="7" fill="#dd6f9c" />
-            <circle cx="-15" cy="-5" r="6" fill="#c4527f" />
-            <circle cx="15" cy="-7" r="5.5" fill="#9378c8" />
-          </g>
-          <g id="wreath-flower-b">
-            <ellipse cx="-23" cy="11" rx="19" ry="8" fill="#7d9c78" transform="rotate(-28 -23 11)" />
-            <ellipse cx="23" cy="9" rx="20" ry="8" fill="#8fae87" transform="rotate(34 23 9)" />
-            <circle cx="-14" cy="-6" r="17" fill="#f3c99b" />
-            <circle cx="15" cy="-4" r="18" fill="#efa9c2" />
-            <circle cx="1" cy="10" r="17" fill="#ddd0f5" />
-            <circle cx="1" cy="10" r="6.5" fill="#a68bd4" />
-            <circle cx="-14" cy="-6" r="6" fill="#d98e4f" />
-            <circle cx="15" cy="-4" r="6.5" fill="#c4527f" />
-          </g>
-        </defs>
-        <circle cx="300" cy="300" r="260" fill="rgba(255,250,244,.30)" stroke="#b9924a" stroke-width="3" />
-        <circle cx="300" cy="300" r="240" fill="none" stroke="#d9be82" stroke-width="1.6" />
-        <use href="#wreath-flower-a" transform="translate(300 40) scale(1.55)" />
-        <use href="#wreath-flower-b" transform="translate(430 75) scale(1.35)" />
-        <use href="#wreath-flower-a" transform="translate(525 170) scale(1.35)" />
-        <use href="#wreath-flower-b" transform="translate(560 300) scale(1.55)" />
-        <use href="#wreath-flower-a" transform="translate(525 430) scale(1.35)" />
-        <use href="#wreath-flower-b" transform="translate(430 525) scale(1.35)" />
-        <use href="#wreath-flower-a" transform="translate(300 560) scale(1.55)" />
-        <use href="#wreath-flower-b" transform="translate(170 525) scale(1.35)" />
-        <use href="#wreath-flower-a" transform="translate(75 430) scale(1.35)" />
-        <use href="#wreath-flower-b" transform="translate(40 300) scale(1.55)" />
-        <use href="#wreath-flower-a" transform="translate(75 170) scale(1.35)" />
-        <use href="#wreath-flower-b" transform="translate(170 75) scale(1.35)" />
-      </svg>
+      <!-- Generated flower-circle wreath image framing the couple,
+           like the in-app invitation; multiply blend merges its
+           cream ground into the petals behind. -->
+      <img class="hero-flower-circle" :src="flowerCircle" alt="" aria-hidden="true" />
       <!-- Real couple cutout (or admin hero photo) as the hero
            background itself, anchored bottom-centre, full length with
            heads clear of the names above. -->
