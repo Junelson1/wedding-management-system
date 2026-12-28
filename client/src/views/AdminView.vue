@@ -243,5 +243,3 @@ function logout() {
     </section>
   </main>
 </template>
-</atem:invoke>
-</atem:function_calls>

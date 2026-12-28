@@ -29,7 +29,8 @@ export class PgRepo implements Repo {
     const { rows } = await this.pool.query('SELECT key, value FROM settings');
     const s = { ...DEFAULT_SETTINGS };
     for (const row of rows as Row[]) {
-      if (row.key in s) (s as unknown as Record<string, string>)[String(row.key)] = String(row.value);
+      const key = String(row.key);
+      if (key in s) (s as unknown as Record<string, string>)[key] = String(row.value);
     }
     return s;
   }
