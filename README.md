@@ -2,8 +2,14 @@
 
 A deployable wedding website with:
 
-- **Public RSVP landing page** — couple names, date, venue and message (editable in admin), guest RSVP form (name, phone/email, attending yes/no, party size, meal preference, notes), saved to PostgreSQL.
-- **Admin** at `/admin` (password login) — view/search/edit/delete RSVPs, create tables with capacity, assign guests to tables and seat numbers (capacity is enforced, counting party sizes), see unassigned guests and per-table occupancy, export the guest list as CSV, edit landing-page settings.
+- **Public wedding landing page** (pastel theme — blush pink, lavender, cream, soft sage) with:
+  - Hero with couple names, date, venue, optional hero photo and a live **countdown**
+  - **Love story** timeline, **photo gallery** (with lightbox; pastel "photo coming soon" placeholders until photos are added), **rundown** / order of events
+  - **Venue** with address and Maps link, **dress code**, **gift / angpao** info, **FAQ**
+  - **RSVP form** (name, phone/email, attending yes/no, party size, meal preference, notes, optional wish), saved to PostgreSQL
+  - **Wishes wall** — guests can leave a wish with their RSVP or separately
+  - Sections with no content yet (story, rundown, FAQ, gift info) stay hidden until filled in
+- **Admin** at `/admin` (password login) — view/search/edit/delete RSVPs, create tables with capacity, assign guests to tables and seat numbers (capacity is enforced, counting party sizes), see unassigned guests and per-table occupancy, export the guest list as CSV, manage gallery photos (image URLs + captions), rundown items, story entries and FAQs, moderate wishes (hide/show/delete), and edit landing settings (names, date, countdown, hero image, venue/address/Maps link, dress code, gift/angpao info, RSVP deadline, message).
 
 Stack: Vue 3 + TypeScript + Vite client, Node.js/Express + TypeScript server, PostgreSQL. Single-service deploy: Express serves the built client and `/api` from one origin (same setup as the e-commerce store).
 
@@ -50,3 +56,15 @@ Typecheck: `npm run typecheck` · Production build: `npm run build`
 5. Deploy, open the Render URL, log in at `/admin`, set your names/date/venue in Settings, create your tables, and share the landing page link with guests.
 
 Notes: the free Render service sleeps after idle (~1 minute wake). RSVPs are stored in Neon, so they survive restarts and redeploys.
+
+## Updating an existing deployment (gallery / rundown / story / FAQ / wishes)
+
+If your Neon database was created from the original `schema.sql` (before the
+content sections existed), run **`server/db/migration-002.sql`** once in
+Neon's SQL Editor. It only adds the new tables (`gallery_items`,
+`rundown_items`, `story_entries`, `faq_items`, `wishes`) with
+`CREATE TABLE IF NOT EXISTS`, so it is safe to re-run and does not touch
+existing RSVPs, tables or settings. New settings (countdown, Maps link, dress
+code, gift info, hero image) need no migration — they default to empty until
+saved in Admin → Settings. Run the migration before or right after deploying
+the new code; until it runs, the landing's content sections cannot load.
