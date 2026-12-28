@@ -454,7 +454,6 @@ onMounted(() => {
       <div class="monogram small" aria-hidden="true"><span>{{ monogram }}</span></div>
       <p class="footer-names">{{ settings?.coupleNames || 'Our Wedding' }}</p>
       <p v-if="settings?.weddingDate" class="footer-date">{{ settings.weddingDate }}</p>
-      <RouterLink class="admin-link" to="/admin">Admin</RouterLink>
     </footer>
 
     <div v-if="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-label="Photo" @click="lightbox = null">
