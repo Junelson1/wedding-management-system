@@ -242,6 +242,9 @@ function logout() {
         <label>
           Meal preference
           <select v-model="editing.mealPreference">
+            <option v-if="!MEAL_OPTIONS.includes(editing.mealPreference)" :value="editing.mealPreference">
+              {{ editing.mealPreference }} (previous option)
+            </option>
             <option v-for="meal in MEAL_OPTIONS" :key="meal">{{ meal }}</option>
           </select>
         </label>

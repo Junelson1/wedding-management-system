@@ -186,7 +186,7 @@ describe('public RSVP', () => {
   it('creates an RSVP', async () => {
     const res = await request(app).post('/api/rsvps').send({
       name: 'Aunt May', contact: 'may@example.com', attending: true,
-      partySize: 2, mealPreference: 'Vegetarian', notes: 'No nuts',
+      partySize: 2, mealPreference: 'Vegan', notes: 'No nuts',
     });
     expect(res.status).toBe(201);
     expect(repo.rsvps).toHaveLength(1);
@@ -283,7 +283,7 @@ describe('seat assignment', () => {
     expect(found.body).toHaveLength(1);
     const edited = await request(app).put(`/api/admin/rsvps/${guest.id}`).set(auth()).send({
       name: 'Guest Renamed', contact: 'g@example.com', attending: true,
-      partySize: 3, mealPreference: 'Halal', notes: '',
+      partySize: 3, mealPreference: 'Non-vegan', notes: '',
     });
     expect(edited.body.partySize).toBe(3);
     expect((await request(app).delete(`/api/admin/rsvps/${guest.id}`).set(auth())).status).toBe(204);

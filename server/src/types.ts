@@ -129,7 +129,7 @@ export interface Repo {
   deleteWish(id: number): Promise<boolean>;
 }
 
-export const MEAL_OPTIONS = ['No preference', 'Chicken', 'Beef', 'Fish', 'Vegetarian', 'Vegan', 'Halal', 'Kids meal'];
+export const MEAL_OPTIONS = ['No preference', 'Vegan', 'Non-vegan'];
 
 export const DEFAULT_SETTINGS: Settings = {
   coupleNames: process.env.COUPLE_NAMES || 'Junelson & Partner',
