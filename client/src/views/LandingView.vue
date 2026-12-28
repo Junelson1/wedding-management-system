@@ -201,6 +201,45 @@ onMounted(() => {
         aria-hidden="true"
         tabindex="-1"
       ></video>
+      <!-- Pastel floral arch framing the couple, like the in-app
+           invitation: gold arch lines with rose/lavender/peach
+           clusters along the curve, behind the figures. -->
+      <svg class="hero-arch" viewBox="0 0 600 720" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+        <defs>
+          <g id="arch-flower-a">
+            <ellipse cx="-20" cy="8" rx="17" ry="7" fill="#a9bf9f" opacity=".8" transform="rotate(-32 -20 8)" />
+            <ellipse cx="20" cy="10" rx="16" ry="7" fill="#93ac8f" opacity=".75" transform="rotate(28 20 10)" />
+            <circle cx="-13" cy="-4" r="15" fill="#f0b9cb" />
+            <circle cx="13" cy="-6" r="13" fill="#d9cdf2" />
+            <circle cx="0" cy="7" r="16" fill="#f6cdd9" />
+            <circle cx="0" cy="7" r="6" fill="#e58aa8" opacity=".8" />
+            <circle cx="-13" cy="-4" r="5" fill="#c96f92" opacity=".75" />
+            <circle cx="13" cy="-6" r="4.5" fill="#a68fd0" opacity=".8" />
+          </g>
+          <g id="arch-flower-b">
+            <ellipse cx="-19" cy="9" rx="16" ry="7" fill="#93ac8f" opacity=".75" transform="rotate(-28 -19 9)" />
+            <ellipse cx="19" cy="7" rx="17" ry="7" fill="#a9bf9f" opacity=".8" transform="rotate(34 19 7)" />
+            <circle cx="-12" cy="-5" r="14" fill="#f6d7b8" />
+            <circle cx="13" cy="-3" r="15" fill="#f0b9cb" />
+            <circle cx="1" cy="8" r="14" fill="#e6ddf7" />
+            <circle cx="1" cy="8" r="5.5" fill="#b7a3dd" opacity=".85" />
+            <circle cx="-12" cy="-5" r="5" fill="#e0a878" opacity=".8" />
+            <circle cx="13" cy="-3" r="5.5" fill="#c96f92" opacity=".75" />
+          </g>
+        </defs>
+        <path d="M58 720 L58 302 A242 242 0 0 1 542 302 L542 720" fill="rgba(255,250,244,.28)" stroke="#c2a15c" stroke-width="2" />
+        <path d="M78 720 L78 306 A222 222 0 0 1 522 306 L522 720" fill="none" stroke="#e3d2ab" stroke-width="1.4" />
+        <use href="#arch-flower-a" transform="translate(58 452) scale(1.05)" />
+        <use href="#arch-flower-b" transform="translate(60 338)" />
+        <use href="#arch-flower-a" transform="translate(92 226) scale(1.1)" />
+        <use href="#arch-flower-b" transform="translate(162 138) scale(1.15)" />
+        <use href="#arch-flower-a" transform="translate(262 84) scale(1.2)" />
+        <use href="#arch-flower-b" transform="translate(360 82) scale(1.15)" />
+        <use href="#arch-flower-a" transform="translate(452 132) scale(1.1)" />
+        <use href="#arch-flower-b" transform="translate(516 222)" />
+        <use href="#arch-flower-a" transform="translate(542 338) scale(1.05)" />
+        <use href="#arch-flower-b" transform="translate(544 456)" />
+      </svg>
       <!-- Real couple cutout (or admin hero photo) as the hero
            background itself, anchored bottom-centre, full length with
            heads clear of the names above. -->
@@ -255,19 +294,23 @@ onMounted(() => {
         </h1>
 
         <div class="ornament hero-spacer" aria-hidden="true"><span></span><i></i><span></span></div>
-        <p v-if="settings?.weddingDate" class="hero-date">{{ settings.weddingDate }}</p>
-        <p v-if="settings?.venue" class="hero-venue">{{ settings.venue }}</p>
-        <p v-if="settings?.message" class="hero-message">{{ settings.message }}</p>
+        <!-- Frosted panel so date/countdown/button stay clearly
+             readable over the couple photo and petals. -->
+        <div class="hero-bottom">
+          <p v-if="settings?.weddingDate" class="hero-date">{{ settings.weddingDate }}</p>
+          <p v-if="settings?.venue" class="hero-venue">{{ settings.venue }}</p>
+          <p v-if="settings?.message" class="hero-message">{{ settings.message }}</p>
 
-        <div v-if="countdown" class="countdown" :aria-label="t.countdownAria">
-          <div v-for="unit in countdown" :key="unit.label" class="count-unit">
-            <strong>{{ String(unit.value).padStart(2, '0') }}</strong>
-            <span>{{ unit.label }}</span>
+          <div v-if="countdown" class="countdown" :aria-label="t.countdownAria">
+            <div v-for="unit in countdown" :key="unit.label" class="count-unit">
+              <strong>{{ String(unit.value).padStart(2, '0') }}</strong>
+              <span>{{ unit.label }}</span>
+            </div>
           </div>
-        </div>
 
-        <a class="btn-lux" href="#rsvp">{{ t.replyButton }}</a>
-        <p v-if="settings?.rsvpDeadline" class="deadline">{{ t.deadline(settings.rsvpDeadline) }}</p>
+          <a class="btn-lux" href="#rsvp">{{ t.replyButton }}</a>
+          <p v-if="settings?.rsvpDeadline" class="deadline">{{ t.deadline(settings.rsvpDeadline) }}</p>
+        </div>
       </div>
       <a class="scroll-cue" href="#story" :aria-label="t.scrollDown"><span></span></a>
     </header>

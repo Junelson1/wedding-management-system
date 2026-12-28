@@ -207,10 +207,19 @@ img { max-width: 100%; }
    hero background: anchored bottom-centre, full length, sized so the
    heads stay clear of the names above and the date/countdown overlay
    only the lower legs. Cream ground fades into petals/veil via mask. */
-.hero-bg-figure {
+/* Floral arch behind the couple (artifact-style): gold arch with
+   pastel flower clusters, bottom-anchored, figures stand inside it. */
+.hero-arch {
   position: absolute; left: 50%; bottom: 0; z-index: 0;
   transform: translateX(-50%);
-  height: min(58svh, 100%); width: auto; max-width: 92vw;
+  height: min(82svh, 100%); width: auto; max-width: 96vw;
+  pointer-events: none;
+  filter: drop-shadow(0 10px 28px rgba(156, 68, 101, 0.16));
+}
+.hero-bg-figure {
+  position: absolute; left: 50%; bottom: 0; z-index: 1;
+  transform: translateX(-50%);
+  height: min(72svh, 100%); width: auto; max-width: 96vw;
   object-fit: contain; object-position: 50% 100%;
   pointer-events: none;
   -webkit-mask-image:
@@ -223,31 +232,54 @@ img { max-width: 100%; }
   mask-composite: intersect;
 }
 @media (max-aspect-ratio: 4 / 5) {
-  /* Portrait phones: slightly shorter so heads clear the names and
-     the countdown/button stay readable over the legs. */
-  .hero-bg-figure { height: min(54svh, 100%); max-width: 96vw; }
+  /* Portrait phones: arch fills the width, couple big inside it,
+     heads still clear of the compact names block. */
+  .hero-arch { height: min(76svh, 100%); width: 118vw; max-width: none; }
+  .hero-bg-figure { height: min(66svh, 100%); max-width: 104vw; }
 }
 .hero-veil {
-  position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  /* Stronger cream at top (names) and bottom (date/countdown),
-     clearest through the lower middle where the couple stands. */
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  /* Strong cream behind the words: near-opaque at top (monogram,
+     script, names) and bottom (date/countdown panel), lightest
+     through the middle where the couple and arch show. A soft
+     radial pool behind the names adds extra separation. */
   background:
-    linear-gradient(rgba(255, 250, 244, 0.85), rgba(255, 250, 244, 0.42) 36%, rgba(255, 250, 244, 0.1) 55%, rgba(253, 246, 243, 0.38) 76%, rgba(253, 246, 243, 0.82));
+    radial-gradient(ellipse 72% 34% at 50% 16%, rgba(255, 250, 244, 0.88), transparent 72%),
+    linear-gradient(rgba(255, 250, 244, 0.94), rgba(255, 250, 244, 0.66) 30%, rgba(255, 250, 244, 0.14) 52%, rgba(253, 246, 243, 0.42) 74%, rgba(253, 246, 243, 0.9));
 }
-.floral { position: absolute; width: clamp(150px, 26vw, 300px); color: var(--rose); pointer-events: none; z-index: 1; opacity: 0.75; }
+.floral { position: absolute; width: clamp(150px, 26vw, 300px); color: var(--rose); pointer-events: none; z-index: 2; opacity: 0.75; }
 .floral-tl { top: 3.2rem; left: -1.5rem; }
 .floral-br { bottom: -1rem; right: -1.5rem; transform: rotate(180deg); color: var(--lavender); }
 /* Flex column capped at the hero's content box: spacing and type scale
    with viewport height (svh) so everything fits one screen, and the
    optional hero photo is the one element allowed to shrink. */
 .hero-inner {
-  position: relative; z-index: 2;
+  position: relative; z-index: 3;
   width: 100%; max-width: 880px; height: 100%; min-height: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  gap: clamp(0.3rem, 1.4svh, 0.9rem);
-  /* Cream halo keeps overlaid text readable over the illustration. */
-  text-shadow: 0 1px 18px rgba(255, 250, 244, 0.95), 0 0 6px rgba(255, 250, 244, 0.9);
+  gap: clamp(0.25rem, 1.1svh, 0.7rem);
+  /* Strong cream halo keeps every word readable over photo/petals. */
+  text-shadow:
+    0 1px 22px rgba(255, 250, 244, 1),
+    0 0 10px rgba(255, 250, 244, 1),
+    0 0 3px rgba(255, 250, 244, 1);
 }
+/* Frosted cream panel for date/venue/message/countdown/button. */
+.hero-bottom {
+  display: flex; flex-direction: column; align-items: center;
+  gap: clamp(0.35rem, 1.2svh, 0.75rem);
+  width: min(680px, 94vw);
+  padding: clamp(0.7rem, 1.8svh, 1.15rem) clamp(1rem, 4vw, 2rem);
+  background: rgba(255, 250, 244, 0.78);
+  border: 1px solid rgba(194, 161, 92, 0.45);
+  border-radius: 26px;
+  box-shadow: 0 22px 50px -22px rgba(156, 68, 101, 0.4);
+  backdrop-filter: blur(12px) saturate(1.08);
+  -webkit-backdrop-filter: blur(12px) saturate(1.08);
+  text-shadow: none;
+}
+.hero-bottom > * { margin-top: 0; margin-bottom: 0; }
+.hero-bottom .countdown { background: rgba(255, 253, 249, 0.72); }
 /* Pushes date/countdown/button to the bottom, leaving the middle of
    the hero open so the background figures show through. */
 .hero-inner .hero-spacer { margin-top: auto; }
@@ -278,33 +310,33 @@ img { max-width: 100%; }
   mix-blend-mode: multiply;
 }
 .hero .monogram-image {
-  width: clamp(72px, 13svh, 118px); height: clamp(72px, 13svh, 118px);
+  width: clamp(60px, 10svh, 94px); height: clamp(60px, 10svh, 94px);
 }
-.hero .script { font-size: clamp(1.45rem, min(5vw, 4svh), 2.3rem); }
-.hero .eyebrow { margin: 0; }
+.hero .script { font-size: clamp(1.3rem, min(5vw, 3.4svh), 2rem); color: var(--rose-deep); }
+.hero .eyebrow { margin: 0; color: var(--ink-soft); font-weight: 500; }
 .hero-names {
   font-weight: 500;
   line-height: 1.04;
   letter-spacing: 0.01em;
 }
-.hero-name { display: block; font-size: clamp(2.4rem, 10vw, 5.2rem); font-size: clamp(2.2rem, min(10vw, 7svh), 5.2rem); }
+.hero-name { display: block; font-size: clamp(2.2rem, 10vw, 4.6rem); font-size: clamp(2.1rem, min(10vw, 5.9svh), 4.6rem); }
 .hero-names .amp {
   display: block;
   font-family: var(--script);
-  font-size: clamp(1.6rem, 5vw, 2.8rem);
-  font-size: clamp(1.5rem, min(5vw, 4.2svh), 2.8rem);
+  font-size: clamp(1.4rem, 5vw, 2.4rem);
+  font-size: clamp(1.3rem, min(5vw, 3.5svh), 2.4rem);
   color: var(--gold);
   line-height: 0.9;
   margin: 0.08em 0;
 }
 .hero .ornament { margin: 0.2rem auto; }
 .hero-date {
-  font-family: var(--sans); font-size: clamp(0.9rem, 2.6vw, 1.15rem);
+  font-family: var(--sans); font-size: clamp(0.9rem, 2.6vw, 1.15rem); font-weight: 600;
   letter-spacing: 0.42em; text-transform: uppercase; color: var(--ink);
   padding-left: 0.42em;
 }
-.hero-venue { font-size: clamp(1.2rem, min(4vw, 3.2svh), 1.8rem); font-style: italic; color: var(--ink-soft); line-height: 1.3; }
-.hero-message { max-width: 560px; color: var(--ink-soft); font-size: clamp(1rem, 2.4svh, 1.2rem); line-height: 1.45; }
+.hero-venue { font-size: clamp(1.2rem, min(4vw, 3.2svh), 1.8rem); font-style: italic; color: var(--ink); line-height: 1.3; }
+.hero-message { max-width: 560px; color: var(--ink-soft); font-weight: 500; font-size: clamp(1rem, 2.4svh, 1.2rem); line-height: 1.45; }
 .deadline {
   font-family: var(--sans); font-size: 0.75rem; letter-spacing: 0.28em;
   text-transform: uppercase; color: var(--rose-deep); margin-top: 1.1rem;
@@ -790,9 +822,11 @@ tr.declined, tr.hidden-wish { opacity: 0.55; }
   .hero { padding-top: 4.1rem; padding-bottom: 3.6rem; }
   .hero-inner { gap: 0.3rem; }
   .hero .monogram { width: 48px; height: 48px; font-size: 0.95rem; }
-  .hero .script { font-size: 1.45rem; }
-  .hero-name { font-size: clamp(2rem, min(11vw, 10svh), 3.6rem); }
-  .hero-names .amp { font-size: clamp(1.4rem, min(6vw, 6svh), 2.2rem); }
+  .hero .monogram-image { width: 56px; height: 56px; }
+  .hero .script { font-size: 1.3rem; }
+  .hero-name { font-size: clamp(1.8rem, min(11vw, 8svh), 3rem); }
+  .hero-names .amp { font-size: clamp(1.2rem, min(6vw, 5svh), 1.9rem); }
+  .hero-bottom { padding: 0.55rem 1rem; gap: 0.3rem; }
   .count-unit strong { font-size: clamp(1.4rem, min(7vw, 6.5svh), 2.2rem); }
   .hero .btn-lux { min-height: 44px; padding-top: 0.65rem; padding-bottom: 0.65rem; }
   .scroll-cue { width: 22px; height: 36px; bottom: 0.8rem; }
