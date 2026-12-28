@@ -212,14 +212,15 @@ img { max-width: 100%; }
    the PNG alpha lets petals and veil show around the figures. */
 /* Generated flower-circle wreath (transparent PNG) framing the
    couple, centred behind the figures in the lower hero. Soft
-   opacity on wreath (0.75) and couple (0.88) for a dreamy blend
+   opacity on wreath (0.82) and couple (0.88), matching the
+   in-app artifact, for a dreamy blend
    with the petals, faces and words still clear. */
 .hero-flower-circle {
   position: absolute; left: 50%; bottom: -6svh; z-index: 1;
   transform: translateX(-50%);
   height: min(88svh, 98vw); width: min(88svh, 98vw);
   object-fit: contain;
-  opacity: 0.75;
+  opacity: 0.82;
   pointer-events: none;
 }
 .hero-bg-figure {
