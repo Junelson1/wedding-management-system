@@ -2,11 +2,11 @@
 
 A deployable wedding website with:
 
-- **Public wedding landing page** (pastel theme — blush pink, lavender, cream, soft sage) with:
-  - Hero with couple names, date, venue, optional hero photo and a live **countdown**
+- **Public wedding landing page** — a modern luxury invitation design in a pastel theme (blush, lavender, cream, soft sage, fine gold hairlines; Cormorant Garamond display type, Great Vibes script accents, letter-spaced labels, scroll-reveal motion that respects `prefers-reduced-motion`) with:
+  - Full-screen hero with monogram, floral ornament, stacked couple names, date, venue, optional arch-framed hero photo and a live **countdown**
   - **Love story** timeline, **photo gallery** (with lightbox; pastel "photo coming soon" placeholders until photos are added), **rundown** / order of events
   - **Venue** with address and Maps link, **dress code**, **gift / angpao** info, **FAQ**
-  - **RSVP form** (name, phone/email, attending yes/no, party size, meal preference, notes, optional wish), saved to PostgreSQL
+  - **RSVP reply card** (name, phone/email, attending yes/no, party size, meal preference, notes, optional wish), saved to PostgreSQL
   - **Wishes wall** — guests can leave a wish with their RSVP or separately
   - Sections with no content yet (story, rundown, FAQ, gift info) stay hidden until filled in
 - **Admin** at `/admin` (password login) — view/search/edit/delete RSVPs, create tables with capacity, assign guests to tables and seat numbers (capacity is enforced, counting party sizes), see unassigned guests and per-table occupancy, export the guest list as CSV, manage gallery photos (image URLs + captions), rundown items, story entries and FAQs, moderate wishes (hide/show/delete), and edit landing settings (names, date, countdown, hero image, venue/address/Maps link, dress code, gift/angpao info, RSVP deadline, message).
