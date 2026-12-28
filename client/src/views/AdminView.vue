@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { api, MEAL_OPTIONS, setToken, type Rsvp, type Settings, type WeddingTable } from '../api';
+import {
+  api, MEAL_OPTIONS, setToken, type FaqItem, type GalleryItem, type Rsvp,
+  type RundownItem, type Settings, type StoryEntry, type WeddingTable, type Wish,
+} from '../api';
 
 const router = useRouter();
-const tab = ref<'guests' | 'tables' | 'settings'>('guests');
+const tab = ref<'guests' | 'tables' | 'content' | 'wishes' | 'settings'>('guests');
 const rsvps = ref<Rsvp[]>([]);
 const tables = ref<WeddingTable[]>([]);
 const settings = ref<Settings | null>(null);
@@ -13,6 +16,15 @@ const error = ref('');
 const notice = ref('');
 const editing = ref<Rsvp | null>(null);
 const newTable = reactive({ name: '', capacity: 10 });
+const gallery = ref<GalleryItem[]>([]);
+const rundown = ref<RundownItem[]>([]);
+const story = ref<StoryEntry[]>([]);
+const faqs = ref<FaqItem[]>([]);
+const wishes = ref<Wish[]>([]);
+const newGallery = reactive({ imageUrl: '', caption: '', sortOrder: 0 });
+const newRundown = reactive({ timeLabel: '', title: '', description: '', sortOrder: 0 });
+const newStory = reactive({ dateLabel: '', title: '', description: '', imageUrl: '', sortOrder: 0 });
+const newFaq = reactive({ question: '', answer: '', sortOrder: 0 });
 
 const attending = computed(() => rsvps.value.filter((r) => r.attending));
 const totalGuests = computed(() => attending.value.reduce((s, r) => s + r.partySize, 0));
@@ -22,10 +34,16 @@ const declined = computed(() => rsvps.value.filter((r) => !r.attending));
 async function load() {
   error.value = '';
   try {
-    [rsvps.value, tables.value, settings.value] = await Promise.all([
+    [rsvps.value, tables.value, settings.value, gallery.value, rundown.value,
+      story.value, faqs.value, wishes.value] = await Promise.all([
       api.rsvps(search.value),
       api.tables(),
       api.settings(),
+      api.gallery(),
+      api.rundown(),
+      api.story(),
+      api.faqs(),
+      api.wishes(),
     ]);
   } catch (e) {
     if (e instanceof Error && e.message.includes('login')) {
@@ -90,6 +108,45 @@ const removeTable = (t: WeddingTable) =>
   confirm(`Delete ${t.name}? Its guests become unassigned.`) &&
   run(() => api.deleteTable(t.id), 'Table deleted.');
 
+const addGallery = () => run(async () => {
+  await api.createGallery({ ...newGallery });
+  newGallery.imageUrl = ''; newGallery.caption = ''; newGallery.sortOrder = gallery.value.length;
+}, 'Gallery photo added.');
+const saveGallery = (i: GalleryItem) => run(() => api.updateGallery(i), 'Gallery photo saved.');
+const removeGallery = (i: GalleryItem) =>
+  confirm('Delete this gallery photo?') && run(() => api.deleteGallery(i.id), 'Gallery photo deleted.');
+
+const addRundown = () => run(async () => {
+  await api.createRundown({ ...newRundown });
+  newRundown.timeLabel = ''; newRundown.title = ''; newRundown.description = '';
+  newRundown.sortOrder = rundown.value.length;
+}, 'Rundown item added.');
+const saveRundown = (i: RundownItem) => run(() => api.updateRundown(i), 'Rundown item saved.');
+const removeRundown = (i: RundownItem) =>
+  confirm(`Delete rundown item "${i.title}"?`) && run(() => api.deleteRundown(i.id), 'Rundown item deleted.');
+
+const addStory = () => run(async () => {
+  await api.createStory({ ...newStory });
+  newStory.dateLabel = ''; newStory.title = ''; newStory.description = ''; newStory.imageUrl = '';
+  newStory.sortOrder = story.value.length;
+}, 'Story entry added.');
+const saveStory = (i: StoryEntry) => run(() => api.updateStory(i), 'Story entry saved.');
+const removeStory = (i: StoryEntry) =>
+  confirm(`Delete story entry "${i.title}"?`) && run(() => api.deleteStory(i.id), 'Story entry deleted.');
+
+const addFaq = () => run(async () => {
+  await api.createFaq({ ...newFaq });
+  newFaq.question = ''; newFaq.answer = ''; newFaq.sortOrder = faqs.value.length;
+}, 'FAQ added.');
+const saveFaq = (i: FaqItem) => run(() => api.updateFaq(i), 'FAQ saved.');
+const removeFaq = (i: FaqItem) =>
+  confirm('Delete this FAQ?') && run(() => api.deleteFaq(i.id), 'FAQ deleted.');
+
+const toggleWish = (w: Wish) =>
+  run(() => api.setWishVisible(w.id, !w.visible), w.visible ? 'Wish hidden.' : 'Wish shown.');
+const removeWish = (w: Wish) =>
+  confirm(`Delete wish from ${w.name}?`) && run(() => api.deleteWish(w.id), 'Wish deleted.');
+
 const saveSettings = () =>
   settings.value && run(() => api.saveSettings(settings.value!), 'Settings saved.');
 
@@ -119,6 +176,8 @@ function logout() {
     <nav class="tabs">
       <button :class="{ active: tab === 'guests' }" @click="tab = 'guests'">Guests & seats</button>
       <button :class="{ active: tab === 'tables' }" @click="tab = 'tables'">Tables</button>
+      <button :class="{ active: tab === 'content' }" @click="tab = 'content'">Gallery, rundown & more</button>
+      <button :class="{ active: tab === 'wishes' }" @click="tab = 'wishes'">Wishes ({{ wishes.length }})</button>
       <button :class="{ active: tab === 'settings' }" @click="tab = 'settings'">Settings</button>
     </nav>
 
@@ -230,12 +289,125 @@ function logout() {
       </div>
     </section>
 
+
+    <section v-else-if="tab === 'content'">
+      <div class="card">
+        <h2>Gallery</h2>
+        <p class="muted">Paste image URLs (hosted photos). Until you add some, the landing shows pastel placeholders.</p>
+        <form @submit.prevent="addGallery">
+          <label>Image URL <input v-model="newGallery.imageUrl" required placeholder="https://…" /></label>
+          <label>Caption <input v-model="newGallery.caption" /></label>
+          <label>Order <input v-model.number="newGallery.sortOrder" type="number" class="seat" /></label>
+          <button type="submit">Add photo</button>
+        </form>
+        <div v-for="item in gallery" :key="item.id" class="content-item">
+          <img :src="item.imageUrl" :alt="item.caption" class="thumb" />
+          <label>Image URL <input v-model="item.imageUrl" /></label>
+          <label>Caption <input v-model="item.caption" /></label>
+          <label>Order <input v-model.number="item.sortOrder" type="number" class="seat" /></label>
+          <div class="row">
+            <button @click="saveGallery(item)">Save</button>
+            <button class="ghost danger" @click="removeGallery(item)">Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Rundown</h2>
+        <form @submit.prevent="addRundown">
+          <label>Time <input v-model="newRundown.timeLabel" placeholder="17:00" /></label>
+          <label>Title <input v-model="newRundown.title" required placeholder="Ceremony" /></label>
+          <label>Description <textarea v-model="newRundown.description" rows="2" /></label>
+          <label>Order <input v-model.number="newRundown.sortOrder" type="number" class="seat" /></label>
+          <button type="submit">Add rundown item</button>
+        </form>
+        <div v-for="item in rundown" :key="item.id" class="content-item">
+          <label>Time <input v-model="item.timeLabel" /></label>
+          <label>Title <input v-model="item.title" /></label>
+          <label>Description <textarea v-model="item.description" rows="2" /></label>
+          <label>Order <input v-model.number="item.sortOrder" type="number" class="seat" /></label>
+          <div class="row">
+            <button @click="saveRundown(item)">Save</button>
+            <button class="ghost danger" @click="removeRundown(item)">Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Love story</h2>
+        <form @submit.prevent="addStory">
+          <label>Date label <input v-model="newStory.dateLabel" placeholder="June 2022" /></label>
+          <label>Title <input v-model="newStory.title" required placeholder="How we met" /></label>
+          <label>Description <textarea v-model="newStory.description" rows="3" /></label>
+          <label>Image URL (optional) <input v-model="newStory.imageUrl" placeholder="https://…" /></label>
+          <label>Order <input v-model.number="newStory.sortOrder" type="number" class="seat" /></label>
+          <button type="submit">Add story entry</button>
+        </form>
+        <div v-for="item in story" :key="item.id" class="content-item">
+          <label>Date label <input v-model="item.dateLabel" /></label>
+          <label>Title <input v-model="item.title" /></label>
+          <label>Description <textarea v-model="item.description" rows="3" /></label>
+          <label>Image URL <input v-model="item.imageUrl" /></label>
+          <label>Order <input v-model.number="item.sortOrder" type="number" class="seat" /></label>
+          <div class="row">
+            <button @click="saveStory(item)">Save</button>
+            <button class="ghost danger" @click="removeStory(item)">Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>FAQ</h2>
+        <form @submit.prevent="addFaq">
+          <label>Question <input v-model="newFaq.question" required placeholder="Can I bring a plus-one?" /></label>
+          <label>Answer <textarea v-model="newFaq.answer" rows="2" /></label>
+          <label>Order <input v-model.number="newFaq.sortOrder" type="number" class="seat" /></label>
+          <button type="submit">Add FAQ</button>
+        </form>
+        <div v-for="item in faqs" :key="item.id" class="content-item">
+          <label>Question <input v-model="item.question" /></label>
+          <label>Answer <textarea v-model="item.answer" rows="2" /></label>
+          <label>Order <input v-model.number="item.sortOrder" type="number" class="seat" /></label>
+          <div class="row">
+            <button @click="saveFaq(item)">Save</button>
+            <button class="ghost danger" @click="removeFaq(item)">Delete</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section v-else-if="tab === 'wishes'">
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>From</th><th>Message</th><th>Visible</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="w in wishes" :key="w.id" :class="{ 'hidden-wish': !w.visible }">
+              <td>{{ w.name }}<small>{{ new Date(w.createdAt).toLocaleString() }}</small></td>
+              <td>{{ w.message }}</td>
+              <td>{{ w.visible ? 'Yes' : 'Hidden' }}</td>
+              <td class="actions">
+                <button class="ghost" @click="toggleWish(w)">{{ w.visible ? 'Hide' : 'Show' }}</button>
+                <button class="ghost danger" @click="removeWish(w)">Delete</button>
+              </td>
+            </tr>
+            <tr v-if="wishes.length === 0"><td colspan="4">No wishes yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
     <section v-else-if="settings" class="card narrow">
       <h2>Landing page settings</h2>
       <form @submit.prevent="saveSettings">
         <label>Couple names <input v-model="settings.coupleNames" /></label>
         <label>Wedding date <input v-model="settings.weddingDate" placeholder="Saturday, 12 June 2027" /></label>
+        <label>Countdown to <input v-model="settings.countdownAt" type="datetime-local" /></label>
+        <label>Hero image URL <input v-model="settings.heroImageUrl" placeholder="https://…" /></label>
         <label>Venue <input v-model="settings.venue" placeholder="Venue name, city" /></label>
+        <label>Venue address <input v-model="settings.venueAddress" placeholder="Street, district, city" /></label>
+        <label>Maps link <input v-model="settings.mapsUrl" placeholder="https://maps.google.com/…" /></label>
+        <label>Dress code <input v-model="settings.dressCode" placeholder="Pastel formal — please avoid white" /></label>
+        <label>Gift / angpao info <textarea v-model="settings.giftInfo" rows="4" placeholder="Your presence is the greatest gift. If you wish to give an angpao, …" /></label>
         <label>RSVP deadline <input v-model="settings.rsvpDeadline" placeholder="1 May 2027" /></label>
         <label>Message <textarea v-model="settings.message" rows="3" /></label>
         <button type="submit">Save settings</button>
