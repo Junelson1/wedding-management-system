@@ -8,9 +8,13 @@ import petalsVideo from '../../petals.mp4';
 import petalsPoster from '../../petals.jpg';
 // Dummy 2D groom + bride illustration (client/hero-couple.jpg, uploaded
 // to GitHub there like the petals assets; the bytes are WebP despite the
-// .jpg name — browsers decode by content). Shown in the hero and wherever
-// a real photo has not been set yet; admin-set photos take precedence.
+// .jpg name — browsers decode by content). Still fills gallery/story/
+// venue placeholders; admin-set photos take precedence.
 import coupleIllustration from '../../hero-couple.jpg';
+// Real couple cutout on cream (client/hero-bg.jpg, uploaded to
+// GitHub there). This is the hero background figure unless an admin
+// hero photo is set.
+import couplePhoto from '../../hero-bg.jpg';
 // Stylish JQ monogram (client/JQ.jpg, uploaded to GitHub there).
 import monogramImage from '../../JQ.jpg';
 
@@ -197,13 +201,13 @@ onMounted(() => {
         aria-hidden="true"
         tabindex="-1"
       ></video>
-      <!-- Couple illustration (or admin hero photo) as the hero
-           background itself, anchored bottom-centre so the figures and
-           floral arch stay visible behind/around the overlaid text. -->
+      <!-- Real couple cutout (or admin hero photo) as the hero
+           background itself, anchored bottom-centre, full length with
+           heads clear of the names above. -->
       <img
         class="hero-bg-figure"
-        :src="settings?.heroImageUrl || coupleIllustration"
-        :alt="settings?.heroImageUrl ? '' : t.illustrationAlt"
+        :src="settings?.heroImageUrl || couplePhoto"
+        :alt="settings?.heroImageUrl ? '' : t.coupleAlt"
       />
       <div class="hero-veil" aria-hidden="true"></div>
       <svg class="floral floral-tl" viewBox="0 0 220 220" aria-hidden="true">

@@ -203,34 +203,36 @@ img { max-width: 100%; }
 }
 .hero-poster { z-index: 0; }
 .hero-video { z-index: 0; opacity: 0.55; }
-/* Couple illustration as hero background: anchored bottom-centre at
-   near-full height so figures + arch are visible, never a cropped
-   strip. Edges fade into the petals/veil via mask. */
+/* Real couple cutout (portrait, heads near the top of the frame) as
+   hero background: anchored bottom-centre, full length, sized so the
+   heads stay clear of the names above and the date/countdown overlay
+   only the lower legs. Cream ground fades into petals/veil via mask. */
 .hero-bg-figure {
   position: absolute; left: 50%; bottom: 0; z-index: 0;
   transform: translateX(-50%);
-  height: min(88svh, 100%); width: auto; max-width: none;
+  height: min(58svh, 100%); width: auto; max-width: 92vw;
   object-fit: contain; object-position: 50% 100%;
   pointer-events: none;
   -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0, #000 14%, #000 92%, transparent 100%),
-    linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%);
+    linear-gradient(to bottom, transparent 0, #000 7%, #000 95%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
   -webkit-mask-composite: source-in;
   mask-image:
-    linear-gradient(to bottom, transparent 0, #000 14%, #000 92%, transparent 100%),
-    linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%);
+    linear-gradient(to bottom, transparent 0, #000 7%, #000 95%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 9%, #000 91%, transparent 100%);
   mask-composite: intersect;
 }
 @media (max-aspect-ratio: 4 / 5) {
-  /* Portrait phones: width-bound instead, figures sit in lower half. */
-  .hero-bg-figure { width: 150vw; height: auto; max-height: 72svh; object-fit: cover; object-position: 50% 100%; }
+  /* Portrait phones: slightly shorter so heads clear the names and
+     the countdown/button stay readable over the legs. */
+  .hero-bg-figure { height: min(54svh, 100%); max-width: 96vw; }
 }
 .hero-veil {
   position: absolute; inset: 0; z-index: 1; pointer-events: none;
   /* Stronger cream at top (names) and bottom (date/countdown),
-     clearest through the middle where the figures stand. */
+     clearest through the lower middle where the couple stands. */
   background:
-    linear-gradient(rgba(255, 250, 244, 0.82), rgba(255, 250, 244, 0.34) 34%, rgba(255, 250, 244, 0.12) 52%, rgba(253, 246, 243, 0.55) 78%, rgba(253, 246, 243, 0.85));
+    linear-gradient(rgba(255, 250, 244, 0.85), rgba(255, 250, 244, 0.42) 36%, rgba(255, 250, 244, 0.1) 55%, rgba(253, 246, 243, 0.38) 76%, rgba(253, 246, 243, 0.82));
 }
 .floral { position: absolute; width: clamp(150px, 26vw, 300px); color: var(--rose); pointer-events: none; z-index: 1; opacity: 0.75; }
 .floral-tl { top: 3.2rem; left: -1.5rem; }
