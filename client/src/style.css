@@ -1,0 +1,95 @@
+:root {
+  --ink: #2f2a26;
+  --muted: #7a6f63;
+  --accent: #9a6b4f;
+  --accent-dark: #7d543c;
+  --bg: #faf6f1;
+  --card: #ffffff;
+  --border: #e7ddd2;
+  --danger: #b3261e;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+a { color: var(--accent-dark); }
+button {
+  font: inherit;
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.65rem 1.4rem;
+  cursor: pointer;
+  min-height: 44px;
+}
+button:hover { background: var(--accent-dark); }
+button:disabled { opacity: 0.6; cursor: wait; }
+button.ghost { background: transparent; color: var(--accent-dark); border: 1px solid var(--border); }
+button.ghost:hover { background: #f3ebe2; }
+button.danger { color: var(--danger); }
+input, select, textarea {
+  font: inherit;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--ink);
+}
+label { display: block; margin: 0.9rem 0; font-size: 0.95rem; }
+label input, label select, label textarea { margin-top: 0.35rem; }
+label.inline { display: inline-flex; align-items: center; gap: 0.4rem; margin-right: 1.2rem; }
+label.inline input { width: auto; }
+fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 0.9rem 0; }
+.error { color: var(--danger); }
+.notice { color: #386641; }
+.muted { color: var(--muted); }
+
+.landing { max-width: 640px; margin: 0 auto; padding: 2.5rem 1rem 3rem; }
+.hero { text-align: center; margin-bottom: 2rem; }
+.eyebrow { letter-spacing: 0.25em; text-transform: uppercase; color: var(--muted); font-size: 0.8rem; }
+.hero h1 { font-size: clamp(2.2rem, 7vw, 3.4rem); font-weight: normal; margin: 0.4rem 0; }
+.detail { font-size: 1.15rem; margin: 0.25rem 0; }
+.message { color: var(--muted); margin-top: 1rem; }
+.deadline { color: var(--accent-dark); }
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 1.5rem;
+  margin: 1rem 0;
+}
+.card.narrow { max-width: 520px; margin-inline: auto; }
+.thanks { text-align: center; padding: 1rem 0; }
+.landing footer { text-align: center; margin-top: 1.5rem; font-size: 0.85rem; }
+
+.admin { max-width: 1100px; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.admin-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.admin-head h1 { font-weight: normal; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.stats div { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1rem; text-align: center; }
+.stats strong { display: block; font-size: 1.8rem; font-weight: normal; }
+.stats span { color: var(--muted); font-size: 0.85rem; }
+.tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
+.tabs button { background: transparent; color: var(--accent-dark); border: 1px solid var(--border); }
+.tabs button.active { background: var(--accent); color: #fff; }
+.search { margin-bottom: 1rem; }
+.table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--border); border-radius: 14px; }
+table { border-collapse: collapse; width: 100%; min-width: 820px; }
+th, td { text-align: left; padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 0.85rem; color: var(--muted); font-weight: normal; }
+td small { display: block; color: var(--muted); }
+tr.declined { opacity: 0.55; }
+.seat { width: 5rem; }
+.actions { white-space: nowrap; }
+.actions button { min-height: 36px; padding: 0.3rem 0.8rem; margin-right: 0.3rem; }
+.row { display: flex; gap: 0.8rem; align-items: end; flex-wrap: wrap; }
+.row label { flex: 1; min-width: 160px; }
+.table-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; }
+.bar { height: 8px; background: #efe6da; border-radius: 999px; overflow: hidden; }
+.bar div { height: 100%; background: var(--accent); }
+ul { padding-left: 1.1rem; }
