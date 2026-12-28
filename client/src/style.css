@@ -215,22 +215,22 @@ img { max-width: 100%; }
 }
 .monogram.small { width: 68px; height: 68px; font-size: 1.05rem; margin-bottom: 1.1rem; }
 .hero .monogram {
-  width: clamp(56px, 10svh, 92px); height: clamp(56px, 10svh, 92px);
-  font-size: clamp(1rem, 2.2svh, 1.35rem);
+  width: clamp(48px, 8svh, 76px); height: clamp(48px, 8svh, 76px);
+  font-size: clamp(0.95rem, 2svh, 1.2rem);
 }
-.hero .script { font-size: clamp(1.55rem, min(5vw, 4.6svh), 2.6rem); }
+.hero .script { font-size: clamp(1.45rem, min(5vw, 4svh), 2.3rem); }
 .hero .eyebrow { margin: 0; }
 .hero-names {
   font-weight: 500;
   line-height: 1.04;
   letter-spacing: 0.01em;
 }
-.hero-name { display: block; font-size: clamp(2.6rem, 11vw, 6.2rem); font-size: clamp(2.4rem, min(11vw, 8.6svh), 6.2rem); }
+.hero-name { display: block; font-size: clamp(2.4rem, 10vw, 5.2rem); font-size: clamp(2.2rem, min(10vw, 7svh), 5.2rem); }
 .hero-names .amp {
   display: block;
   font-family: var(--script);
-  font-size: clamp(1.8rem, 6vw, 3.4rem);
-  font-size: clamp(1.7rem, min(6vw, 5.2svh), 3.4rem);
+  font-size: clamp(1.6rem, 5vw, 2.8rem);
+  font-size: clamp(1.5rem, min(5vw, 4.2svh), 2.8rem);
   color: var(--gold);
   line-height: 0.9;
   margin: 0.08em 0;
@@ -253,9 +253,20 @@ img { max-width: 100%; }
 }
 .hero-photo img {
   display: block; width: auto; max-width: 100%;
-  height: 100%; max-height: 34svh; aspect-ratio: 4 / 5; object-fit: cover;
+  height: 100%; max-height: 30svh; aspect-ratio: 4 / 5; object-fit: cover;
   border-radius: 999px 999px 18px 18px;
   box-shadow: var(--shadow-lift);
+}
+/* Dummy groom + bride illustration: wide cream scene, so frame it in a
+   wider arch and let the cream ground blend into the hero veil. A soft
+   radial mask fades the illustration edges into the petals behind it. */
+.hero-figures { width: min(540px, 90vw); }
+.hero-figures img {
+  width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 42%;
+  border-radius: 999px 999px 18px 18px;
+  box-shadow: none;
+  -webkit-mask-image: radial-gradient(ellipse 88% 92% at 50% 46%, #000 62%, transparent 98%);
+  mask-image: radial-gradient(ellipse 88% 92% at 50% 46%, #000 62%, transparent 98%);
 }
 .hero-date {
   font-family: var(--sans); font-size: clamp(0.9rem, 2.6vw, 1.15rem);
@@ -328,7 +339,6 @@ img { max-width: 100%; }
 }
 .story-row + .story-row { border-top: 1px solid rgba(194, 161, 92, 0.3); }
 .story-row.flip .story-photo { order: 2; }
-.story-row.no-photo { grid-template-columns: minmax(0, 640px); justify-content: center; text-align: center; }
 .story-photo { margin: 0; position: relative; }
 .story-photo::after {
   content: ''; position: absolute; inset: 16px -16px -16px 16px;
@@ -364,18 +374,32 @@ img { max-width: 100%; }
   opacity: 0; transition: opacity 0.4s ease;
 }
 .gallery-thumb:hover .gallery-caption, .gallery-thumb:focus-visible .gallery-caption { opacity: 1; }
+/* Until real gallery photos are added, tiles show the dummy couple
+   illustration in varied crops (real photos replace them entirely). */
 .gallery-placeholder {
-  display: grid; place-items: center; text-align: center;
+  overflow: hidden;
   border: 1px solid rgba(194, 161, 92, 0.5);
   outline: 1px solid rgba(194, 161, 92, 0.3); outline-offset: -9px;
+  box-shadow: var(--shadow-soft);
 }
-.gallery-placeholder .script { font-size: 1.7rem; color: var(--muted); }
-.ph-1 { height: 340px; background: linear-gradient(160deg, var(--blush-soft), var(--blush)); }
-.ph-2 { height: 240px; background: linear-gradient(160deg, var(--lavender-soft), #e2d6f5); }
-.ph-3 { height: 290px; background: linear-gradient(160deg, var(--peach-soft), #f7e3cd); }
-.ph-4 { height: 250px; background: linear-gradient(160deg, var(--sage-soft), #dbe8d6); }
-.ph-5 { height: 330px; background: linear-gradient(160deg, var(--lavender-soft), var(--blush-soft)); }
-.ph-6 { height: 260px; background: linear-gradient(160deg, var(--blush-soft), var(--peach-soft)); }
+.gallery-placeholder img {
+  display: block; width: 100%; height: 100%; object-fit: cover;
+}
+.ph-1 { height: 340px; } .ph-1 img { object-position: 50% 38%; }
+.ph-2 { height: 240px; } .ph-2 img { object-position: 38% 30%; }
+.ph-3 { height: 290px; } .ph-3 img { object-position: 62% 34%; }
+.ph-4 { height: 250px; } .ph-4 img { object-position: 50% 55%; }
+.ph-5 { height: 330px; } .ph-5 img { object-position: 44% 42%; }
+.ph-6 { height: 260px; } .ph-6 img { object-position: 56% 28%; }
+/* Dummy couple illustration shown while the venue is unset. */
+.venue-figures { margin: 0 auto; width: min(560px, 90vw); }
+.venue-figures img {
+  display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover;
+  object-position: 50% 42%;
+  border-radius: 999px 999px 18px 18px;
+  -webkit-mask-image: radial-gradient(ellipse 88% 92% at 50% 46%, #000 62%, transparent 98%);
+  mask-image: radial-gradient(ellipse 88% 92% at 50% 46%, #000 62%, transparent 98%);
+}
 
 /* Rundown — centre timeline */
 .rundown { list-style: none; margin: 0 auto; padding: 0; max-width: 880px; position: relative; }
@@ -735,7 +759,7 @@ tr.declined, tr.hidden-wish { opacity: 0.55; }
   .hero .script { font-size: 1.45rem; }
   .hero-name { font-size: clamp(2rem, min(11vw, 10svh), 3.6rem); }
   .hero-names .amp { font-size: clamp(1.4rem, min(6vw, 6svh), 2.2rem); }
-  .hero-photo img { max-height: 24svh; }
+  .hero-photo img { max-height: 22svh; }
   .count-unit strong { font-size: clamp(1.4rem, min(7vw, 6.5svh), 2.2rem); }
   .hero .btn-lux { min-height: 44px; padding-top: 0.65rem; padding-bottom: 0.65rem; }
   .scroll-cue { width: 22px; height: 36px; bottom: 0.8rem; }

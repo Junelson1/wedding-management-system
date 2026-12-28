@@ -5,6 +5,11 @@ import { api, MEAL_OPTIONS, type PublicContent } from '../api';
 // (uploaded to GitHub there); import them so Vite emits hashed files.
 import petalsVideo from '../../petals.mp4';
 import petalsPoster from '../../petals.jpg';
+// Dummy 2D groom + bride illustration (client/hero-couple.jpg, uploaded
+// to GitHub there like the petals assets; the bytes are WebP despite the
+// .jpg name — browsers decode by content). Shown in the hero and wherever
+// a real photo has not been set yet; admin-set photos take precedence.
+import coupleIllustration from '../../hero-couple.jpg';
 
 const content = ref<PublicContent | null>(null);
 const settings = computed(() => content.value?.settings ?? null);
@@ -212,6 +217,9 @@ onMounted(() => {
         <figure v-if="settings?.heroImageUrl" class="hero-photo">
           <img :src="settings.heroImageUrl" alt="" />
         </figure>
+        <figure v-else class="hero-photo hero-figures">
+          <img :src="coupleIllustration" alt="Illustration of the groom and bride under a floral arch" />
+        </figure>
 
         <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
         <p v-if="settings?.weddingDate" class="hero-date">{{ settings.weddingDate }}</p>
@@ -242,11 +250,15 @@ onMounted(() => {
         v-for="(entry, i) in content.story"
         :key="entry.id"
         class="story-row"
-        :class="{ flip: i % 2 === 1, 'no-photo': !entry.imageUrl }"
+        :class="{ flip: i % 2 === 1 }"
         v-reveal
       >
-        <figure v-if="entry.imageUrl" class="story-photo">
-          <img :src="entry.imageUrl" :alt="entry.title" loading="lazy" />
+        <figure class="story-photo">
+          <img
+            :src="entry.imageUrl || coupleIllustration"
+            :alt="entry.imageUrl ? entry.title : 'Illustration of the groom and bride under a floral arch'"
+            loading="lazy"
+          />
         </figure>
         <div class="story-text">
           <p v-if="entry.dateLabel" class="eyebrow">{{ entry.dateLabel }}</p>
@@ -278,7 +290,7 @@ onMounted(() => {
       </div>
       <div v-else class="gallery-masonry" aria-hidden="true">
         <div v-for="n in 6" :key="n" class="gallery-placeholder" :class="`ph-${n}`">
-          <span class="script">coming soon</span>
+          <img :src="coupleIllustration" alt="" loading="lazy" />
         </div>
       </div>
     </section>
@@ -312,7 +324,9 @@ onMounted(() => {
       <div class="venue-block" v-reveal>
         <p v-if="settings?.venue" class="venue-name">{{ settings.venue }}</p>
         <p v-if="settings?.venueAddress" class="venue-address">{{ settings.venueAddress }}</p>
-        <p v-if="!settings?.venue && !settings?.venueAddress" class="muted">Venue details coming soon.</p>
+        <figure v-if="!settings?.venue && !settings?.venueAddress" class="venue-figures">
+          <img :src="coupleIllustration" alt="Illustration of the groom and bride under a floral arch" loading="lazy" />
+        </figure>
         <a v-if="settings?.mapsUrl" class="btn-outline" :href="settings.mapsUrl" target="_blank" rel="noopener">
           View on Maps
         </a>
@@ -370,8 +384,8 @@ onMounted(() => {
             <input id="rsvp-name" v-model="form.name" required maxlength="120" autocomplete="name" placeholder="Full name" />
           </div>
           <div class="field">
-            <label for="rsvp-contact">Phone or email</label>
-            <input id="rsvp-contact" v-model="form.contact" required maxlength="160" autocomplete="email" placeholder="How we may reach you" />
+            <label for="rsvp-contact">Phone or email <span class="optional">optional</span></label>
+            <input id="rsvp-contact" v-model="form.contact" maxlength="160" autocomplete="email" placeholder="How we may reach you" />
           </div>
 
           <fieldset class="attend">
@@ -403,7 +417,7 @@ onMounted(() => {
             </div>
           </div>
 
-          <div class="field">
+          <div v-if="form.attending" class="field">
             <label for="rsvp-notes">Notes <span class="optional">allergies, song requests…</span></label>
             <textarea id="rsvp-notes" v-model="form.notes" rows="2" maxlength="1000" />
           </div>

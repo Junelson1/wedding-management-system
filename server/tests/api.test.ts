@@ -202,6 +202,14 @@ describe('public RSVP', () => {
     expect(repo.rsvps[0].partySize).toBe(2);
   });
 
+  it('accepts an RSVP without phone or email', async () => {
+    const res = await request(app).post('/api/rsvps').send({
+      name: 'No Contact', attending: true, partySize: 1,
+    });
+    expect(res.status).toBe(201);
+    expect(repo.rsvps[0].contact).toBe('');
+  });
+
   it('rejects invalid RSVPs', async () => {
     expect((await request(app).post('/api/rsvps').send({ contact: 'x' })).status).toBe(400);
     expect((await request(app).post('/api/rsvps')
@@ -212,6 +220,15 @@ describe('public RSVP', () => {
     await request(app).post('/api/rsvps')
       .send({ name: 'Bob', contact: 'bob@example.com', attending: false, partySize: 5 });
     expect(repo.rsvps[0].partySize).toBe(1);
+  });
+
+  it('stores no meal or notes for a declined RSVP', async () => {
+    await request(app).post('/api/rsvps').send({
+      name: 'Bob', contact: 'bob@example.com', attending: false,
+      partySize: 2, mealPreference: 'Vegan', notes: 'Allergic to nuts, play ABBA',
+    });
+    expect(repo.rsvps[0].mealPreference).toBe('');
+    expect(repo.rsvps[0].notes).toBe('');
   });
 });
 

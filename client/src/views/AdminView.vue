@@ -312,21 +312,25 @@ function logout() {
       <form v-if="editing" class="card" @submit.prevent="saveEdit">
         <h2>Edit {{ editing.name }}</h2>
         <label>Name <input v-model="editing.name" required /></label>
-        <label>Contact <input v-model="editing.contact" required /></label>
+        <label>Contact (optional) <input v-model="editing.contact" maxlength="160" /></label>
         <label class="inline">
-          <input v-model="editing.attending" type="checkbox" /> Attending
+          <input
+            v-model="editing.attending"
+            type="checkbox"
+            @change="editing.attending && !editing.mealPreference && (editing.mealPreference = 'No preference')"
+          /> Attending
         </label>
-        <label>Party size <input v-model.number="editing.partySize" type="number" min="1" max="20" /></label>
-        <label>
+        <label v-if="editing.attending">Party size <input v-model.number="editing.partySize" type="number" min="1" max="20" /></label>
+        <label v-if="editing.attending">
           Meal preference
           <select v-model="editing.mealPreference">
-            <option v-if="!MEAL_OPTIONS.includes(editing.mealPreference)" :value="editing.mealPreference">
+            <option v-if="editing.mealPreference && !MEAL_OPTIONS.includes(editing.mealPreference)" :value="editing.mealPreference">
               {{ editing.mealPreference }} (previous option)
             </option>
             <option v-for="meal in MEAL_OPTIONS" :key="meal">{{ meal }}</option>
           </select>
         </label>
-        <label>Notes <textarea v-model="editing.notes" rows="2" /></label>
+        <label v-if="editing.attending">Notes <textarea v-model="editing.notes" rows="2" /></label>
         <div class="row">
           <button type="submit">Save</button>
           <button type="button" class="ghost" @click="editing = null">Cancel</button>
@@ -429,7 +433,7 @@ function logout() {
     <section v-else-if="tab === 'content'">
       <div class="card">
         <h2>Gallery</h2>
-        <p class="muted">Paste image URLs (hosted photos). Until you add some, the landing shows pastel placeholders.</p>
+        <p class="muted">Paste image URLs (hosted photos). Until you add some, the landing shows the dummy couple illustration.</p>
         <form @submit.prevent="addGallery">
           <label>Image URL <input v-model="newGallery.imageUrl" required placeholder="https://…" /></label>
           <label>Caption <input v-model="newGallery.caption" /></label>

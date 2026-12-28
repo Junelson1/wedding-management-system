@@ -3,8 +3,8 @@
 A deployable wedding website with:
 
 - **Public wedding landing page** — a modern luxury invitation design in a pastel theme (blush, lavender, cream, soft sage, fine gold hairlines; Cormorant Garamond display type, Great Vibes script accents, letter-spaced labels, scroll-reveal motion that respects `prefers-reduced-motion`) with:
-  - Full-screen hero with monogram, floral ornament, stacked couple names, date, venue, optional arch-framed hero photo and a live **countdown**
-  - **Love story** timeline, **photo gallery** (with lightbox; pastel "photo coming soon" placeholders until photos are added), **rundown** / order of events
+  - Full-screen hero with monogram, floral ornament, stacked couple names, date, venue, arch-framed hero photo (dummy 2D groom + bride illustration until a real photo is set) and a live **countdown**
+  - **Love story** timeline, **photo gallery** (with lightbox; dummy couple illustration tiles until real photos are added), **rundown** / order of events
   - **Venue** with address and Maps link, **dress code**, **gift / angpao** info, **FAQ**
   - **RSVP reply card** (name, phone/email, attending yes/no, party size, meal preference, notes, optional wish), saved to PostgreSQL
   - **Wishes wall** — guests can leave a wish with their RSVP or separately

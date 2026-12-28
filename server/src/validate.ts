@@ -5,17 +5,21 @@ export function validateRsvp(body: unknown): { ok: true; value: RsvpInput } | { 
   const name = typeof b.name === 'string' ? b.name.trim() : '';
   const contact = typeof b.contact === 'string' ? b.contact.trim() : '';
   if (!name || name.length > 120) return { ok: false, error: 'Name is required (max 120 characters).' };
-  if (!contact || contact.length > 160) return { ok: false, error: 'Phone or email is required.' };
+  // Phone/email is optional — only the length is checked.
+  if (contact.length > 160) return { ok: false, error: 'Phone or email must be at most 160 characters.' };
   const attending = b.attending !== false;
   let partySize = Number(b.partySize ?? 1);
   if (!Number.isInteger(partySize) || partySize < 1 || partySize > 20) {
     return { ok: false, error: 'Party size must be a whole number between 1 and 20.' };
   }
   if (!attending) partySize = 1;
-  const mealPreference = typeof b.mealPreference === 'string' && MEAL_OPTIONS.includes(b.mealPreference)
-    ? b.mealPreference
-    : 'No preference';
-  const notes = typeof b.notes === 'string' ? b.notes.trim().slice(0, 1000) : '';
+  // Declined guests need no meal/notes (allergies, song requests) — store empty.
+  const mealPreference = !attending
+    ? ''
+    : typeof b.mealPreference === 'string' && MEAL_OPTIONS.includes(b.mealPreference)
+      ? b.mealPreference
+      : 'No preference';
+  const notes = attending && typeof b.notes === 'string' ? b.notes.trim().slice(0, 1000) : '';
   return { ok: true, value: { name, contact, attending, partySize, mealPreference, notes } };
 }
 
