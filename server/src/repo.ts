@@ -147,6 +147,39 @@ export class PgRepo implements Repo {
     return rows[0] ? toRsvp(rows[0]) : null;
   }
 
+  async swapGuests(aId: number, bId: number): Promise<[Rsvp, Rsvp] | null> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows } = await client.query(
+        'SELECT * FROM rsvps WHERE id = ANY($1) FOR UPDATE', [[aId, bId]],
+      );
+      const a = rows.map(toRsvp).find((r) => r.id === aId);
+      const b = rows.map(toRsvp).find((r) => r.id === bId);
+      if (!a || !b) { await client.query('ROLLBACK'); return null; }
+      // Clear a's seat first so the unique (table, seat) index never clashes mid-swap.
+      await client.query(
+        'UPDATE rsvps SET table_id=$2, seat_number=NULL, updated_at=now() WHERE id=$1',
+        [a.id, b.tableId],
+      );
+      const rb = await client.query(
+        'UPDATE rsvps SET table_id=$2, seat_number=$3, updated_at=now() WHERE id=$1 RETURNING *',
+        [b.id, a.tableId, a.tableId === null ? null : a.seatNumber],
+      );
+      const ra = await client.query(
+        'UPDATE rsvps SET seat_number=$2, updated_at=now() WHERE id=$1 RETURNING *',
+        [a.id, b.tableId === null ? null : b.seatNumber],
+      );
+      await client.query('COMMIT');
+      return [toRsvp(ra.rows[0]), toRsvp(rb.rows[0])];
+    } catch (e) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
   // ---- Content sections ----
   async listGallery(): Promise<GalleryItem[]> {
     const { rows } = await this.pool.query('SELECT * FROM gallery_items ORDER BY sort_order, id');

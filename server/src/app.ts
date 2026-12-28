@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Repo, Settings } from './types.js';
 import {
-  checkAssignment, tableOccupancy, toCsv, validateFaq, validateGallery,
+  checkAssignment, checkSwap, tableOccupancy, toCsv, validateFaq, validateGallery,
   validateRsvp, validateRundown, validateStory, validateWish,
 } from './validate.js';
 
@@ -158,6 +158,22 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
       return;
     }
     res.json(await repo.assignGuest(guest.id, tableId, seatNumber));
+  }));
+
+  app.post('/api/admin/rsvps/swap', wrap(async (req, res) => {
+    const body = (req.body ?? {}) as { aId?: unknown; bId?: unknown };
+    const [a, b] = await Promise.all([repo.getRsvp(Number(body.aId)), repo.getRsvp(Number(body.bId))]);
+    if (!a || !b) {
+      res.status(404).json({ error: 'RSVP not found.' });
+      return;
+    }
+    const check = checkSwap(a, b, await repo.listTables(), await repo.listRsvps());
+    if (!check.ok) {
+      res.status(409).json({ error: check.error });
+      return;
+    }
+    const swapped = await repo.swapGuests(a.id, b.id);
+    res.json(swapped ? { a: swapped[0], b: swapped[1] } : { error: 'RSVP not found.' });
   }));
 
   // ---- Admin tables ----

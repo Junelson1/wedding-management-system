@@ -85,6 +85,15 @@ class InMemoryRepo implements Repo {
     r.seatNumber = tableId === null ? null : seatNumber;
     return { ...r };
   }
+  async swapGuests(aId: number, bId: number) {
+    const a = await this.getRsvp(aId); const b = await this.getRsvp(bId);
+    if (!a || !b) return null;
+    [a.tableId, b.tableId] = [b.tableId, a.tableId];
+    [a.seatNumber, b.seatNumber] = [b.seatNumber, a.seatNumber];
+    if (a.tableId === null) a.seatNumber = null;
+    if (b.tableId === null) b.seatNumber = null;
+    return [{ ...a }, { ...b }] as [Rsvp, Rsvp];
+  }
 
   private sorted<T extends { sortOrder: number; id: number }>(items: T[]) {
     return [...items].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id).map((i) => ({ ...i }));
@@ -275,6 +284,41 @@ describe('seat assignment', () => {
     expect(csv.status).toBe(200);
     expect(csv.text).toContain('Name,Contact,Attending');
     expect(csv.text).toContain('Guest 2');
+  });
+
+  it('swaps guests between tables and with an unassigned guest', async () => {
+    const t1 = await repo.createTable('Table 1', 10);
+    const t2 = await repo.createTable('Table 2', 10);
+    const a = await seedGuest(2); const b = await seedGuest(3); const c = await seedGuest(1);
+    await repo.assignGuest(a.id, t1.id, 1);
+    await repo.assignGuest(b.id, t2.id, 4);
+    const res = await request(app).post('/api/admin/rsvps/swap').set(auth())
+      .send({ aId: a.id, bId: b.id });
+    expect(res.status).toBe(200);
+    expect(res.body.a).toMatchObject({ tableId: t2.id, seatNumber: 4 });
+    expect(res.body.b).toMatchObject({ tableId: t1.id, seatNumber: 1 });
+    const res2 = await request(app).post('/api/admin/rsvps/swap').set(auth())
+      .send({ aId: c.id, bId: a.id });
+    expect(res2.body.a).toMatchObject({ tableId: t2.id, seatNumber: 4 });
+    expect(res2.body.b.tableId).toBeNull();
+    expect(res2.body.b.seatNumber).toBeNull();
+  });
+
+  it('rejects swaps over capacity or involving declined guests', async () => {
+    const small = await repo.createTable('Small', 3);
+    const big = await repo.createTable('Big', 10);
+    const a = await seedGuest(3); const b = await seedGuest(4);
+    const declined = await seedGuest(1, false);
+    await repo.assignGuest(a.id, small.id, 1);
+    await repo.assignGuest(b.id, big.id, 1);
+    const res = await request(app).post('/api/admin/rsvps/swap').set(auth())
+      .send({ aId: a.id, bId: b.id });
+    expect(res.status).toBe(409);
+    expect(res.body.error).toContain('over its capacity');
+    expect((await request(app).post('/api/admin/rsvps/swap').set(auth())
+      .send({ aId: a.id, bId: declined.id })).status).toBe(409);
+    // Nothing moved.
+    expect((await repo.getRsvp(a.id))?.tableId).toBe(small.id);
   });
 
   it('searches, edits and deletes RSVPs', async () => {

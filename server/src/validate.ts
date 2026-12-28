@@ -52,6 +52,41 @@ export function checkAssignment(
   return { ok: true };
 }
 
+/** Validate exchanging two guests' seats (either may be unassigned). */
+export function checkSwap(
+  a: Rsvp, b: Rsvp, tables: WeddingTable[], rsvps: Rsvp[],
+): { ok: true } | { ok: false; error: string } {
+  if (a.id === b.id) return { ok: false, error: 'Pick two different guests to swap.' };
+  if (!a.attending || !b.attending) {
+    return { ok: false, error: 'Only attending guests can be seated or swapped.' };
+  }
+  // Capacity of each affected table after the exchange.
+  for (const table of tables) {
+    if (table.id !== a.tableId && table.id !== b.tableId) continue;
+    let occupied = tableOccupancy(table.id, rsvps);
+    if (a.tableId === table.id) occupied -= a.partySize;
+    if (b.tableId === table.id) occupied -= b.partySize;
+    if (b.tableId === table.id) occupied += a.partySize;
+    if (a.tableId === table.id) occupied += b.partySize;
+    if (occupied > table.capacity) {
+      return {
+        ok: false,
+        error: `Swap would put ${occupied} guest(s) at ${table.name}, over its capacity of ${table.capacity}.`,
+      };
+    }
+  }
+  // Seat anchors must fit the table each guest moves to.
+  const seatFits = (seat: number | null, tableId: number | null) => {
+    if (seat === null || tableId === null) return true;
+    const t = tables.find((x) => x.id === tableId);
+    return !!t && seat >= 1 && seat <= t.capacity;
+  };
+  if (!seatFits(b.seatNumber, b.tableId) || !seatFits(a.seatNumber, a.tableId)) {
+    return { ok: false, error: 'Swap would place a seat number beyond the other table\'s capacity.' };
+  }
+  return { ok: true };
+}
+
 export function toCsv(rsvps: Rsvp[], tables: WeddingTable[]): string {
   const tableName = new Map(tables.map((t) => [t.id, t.name]));
   const esc = (v: string | number | boolean) => `"${String(v).replaceAll('"', '""')}"`;

@@ -99,6 +99,8 @@ export interface Repo {
   updateTable(id: number, name: string, capacity: number): Promise<WeddingTable | null>;
   deleteTable(id: number): Promise<boolean>;
   assignGuest(rsvpId: number, tableId: number | null, seatNumber: number | null): Promise<Rsvp | null>;
+  /** Exchange two guests' table/seat assignments atomically. */
+  swapGuests(aId: number, bId: number): Promise<[Rsvp, Rsvp] | null>;
 
   listGallery(): Promise<GalleryItem[]>;
   createGallery(input: GalleryInput): Promise<GalleryItem>;
