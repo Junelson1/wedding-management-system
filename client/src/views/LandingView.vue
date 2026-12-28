@@ -11,6 +11,8 @@ import petalsPoster from '../../petals.jpg';
 // .jpg name — browsers decode by content). Shown in the hero and wherever
 // a real photo has not been set yet; admin-set photos take precedence.
 import coupleIllustration from '../../hero-couple.jpg';
+// Stylish JQ monogram (client/JQ.jpg, uploaded to GitHub there).
+import monogramImage from '../../JQ.jpg';
 
 const content = ref<PublicContent | null>(null);
 const settings = computed(() => content.value?.settings ?? null);
@@ -38,11 +40,31 @@ const monogram = computed(() =>
   nameParts.value.map((p) => p.trim().charAt(0).toUpperCase()).filter(Boolean).join(' · '),
 );
 
-// Countdown to settings.countdownAt (ISO datetime). Hidden when unset/past.
+// Countdown target. The displayed weddingDate text ("Saturday, 6 June
+// 2027") is what guests read, so it wins whenever countdownAt disagrees
+// with it (e.g. countdownAt accidentally left at today): use countdownAt
+// only when it falls on the same calendar day, keeping its exact time.
+// Hidden when no future target can be derived.
 const now = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | undefined;
+const countdownTarget = computed(() => {
+  const raw = settings.value?.countdownAt ? new Date(settings.value.countdownAt).getTime() : NaN;
+  const dateText = settings.value?.weddingDate?.replace(/^[A-Za-z]+,\s*/, '') ?? '';
+  const parsed = dateText ? new Date(dateText) : null;
+  if (parsed && Number.isFinite(parsed.getTime())) {
+    const sameDay =
+      Number.isFinite(raw) &&
+      new Date(raw).getFullYear() === parsed.getFullYear() &&
+      new Date(raw).getMonth() === parsed.getMonth() &&
+      new Date(raw).getDate() === parsed.getDate();
+    if (sameDay) return raw;
+    // Noon local time, so timezone offsets never shift the day count.
+    return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), 12).getTime();
+  }
+  return raw;
+});
 const countdown = computed(() => {
-  const target = settings.value?.countdownAt ? new Date(settings.value.countdownAt).getTime() : NaN;
+  const target = countdownTarget.value;
   if (!Number.isFinite(target) || target <= now.value) return null;
   const diff = target - now.value;
   return [
@@ -141,7 +163,7 @@ onMounted(() => {
 <template>
   <main class="landing">
     <nav class="landing-nav" :aria-label="t.invitation">
-      <a class="nav-monogram" href="#top" :aria-label="t.backToTop">{{ monogram }}</a>
+      <a class="nav-monogram" href="#top" :aria-label="t.backToTop"><img :src="monogramImage" alt="JQ" /></a>
       <div class="nav-links">
         <a v-if="content?.story.length" href="#story">{{ t.navStory }}</a>
         <a href="#gallery">{{ t.navGallery }}</a>
@@ -175,6 +197,14 @@ onMounted(() => {
         aria-hidden="true"
         tabindex="-1"
       ></video>
+      <!-- Couple illustration (or admin hero photo) as the hero
+           background itself, anchored bottom-centre so the figures and
+           floral arch stay visible behind/around the overlaid text. -->
+      <img
+        class="hero-bg-figure"
+        :src="settings?.heroImageUrl || coupleIllustration"
+        :alt="settings?.heroImageUrl ? '' : t.illustrationAlt"
+      />
       <div class="hero-veil" aria-hidden="true"></div>
       <svg class="floral floral-tl" viewBox="0 0 220 220" aria-hidden="true">
         <g fill="none" stroke="currentColor" stroke-width="1">
@@ -210,7 +240,7 @@ onMounted(() => {
       </svg>
 
       <div class="hero-inner" v-reveal>
-        <div class="monogram" aria-hidden="true"><span>{{ monogram }}</span></div>
+        <div class="monogram monogram-image"><img :src="monogramImage" alt="JQ" /></div>
         <p class="script">{{ t.together }}</p>
         <p class="eyebrow">{{ t.request }}</p>
         <h1 class="hero-names">
@@ -220,14 +250,7 @@ onMounted(() => {
           </template>
         </h1>
 
-        <figure v-if="settings?.heroImageUrl" class="hero-photo">
-          <img :src="settings.heroImageUrl" alt="" />
-        </figure>
-        <figure v-else class="hero-photo hero-figures">
-          <img :src="coupleIllustration" :alt="t.illustrationAlt" />
-        </figure>
-
-        <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+        <div class="ornament hero-spacer" aria-hidden="true"><span></span><i></i><span></span></div>
         <p v-if="settings?.weddingDate" class="hero-date">{{ settings.weddingDate }}</p>
         <p v-if="settings?.venue" class="hero-venue">{{ settings.venue }}</p>
         <p v-if="settings?.message" class="hero-message">{{ settings.message }}</p>

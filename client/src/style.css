@@ -127,8 +127,15 @@ img { max-width: 100%; }
   border-bottom: 1px solid rgba(194, 161, 92, 0.35);
 }
 .nav-monogram {
-  font-family: var(--serif); font-size: 1.25rem; letter-spacing: 0.14em;
-  color: var(--ink); text-decoration: none; white-space: nowrap;
+  display: grid; place-items: center; flex: none;
+  width: 46px; height: 46px; border-radius: 50%; overflow: hidden;
+  text-decoration: none;
+}
+.nav-monogram img {
+  width: 100%; height: 100%; object-fit: cover;
+  /* Zoom past the cream margins so the gold ring fills the circle. */
+  transform: scale(1.32);
+  mix-blend-mode: multiply;
 }
 .nav-links { display: flex; align-items: center; gap: clamp(0.9rem, 3vw, 2.2rem); overflow-x: auto; scrollbar-width: none; }
 .nav-links::-webkit-scrollbar { display: none; }
@@ -195,12 +202,35 @@ img { max-width: 100%; }
   object-fit: cover; pointer-events: none;
 }
 .hero-poster { z-index: 0; }
-.hero-video { z-index: 0; }
+.hero-video { z-index: 0; opacity: 0.55; }
+/* Couple illustration as hero background: anchored bottom-centre at
+   near-full height so figures + arch are visible, never a cropped
+   strip. Edges fade into the petals/veil via mask. */
+.hero-bg-figure {
+  position: absolute; left: 50%; bottom: 0; z-index: 0;
+  transform: translateX(-50%);
+  height: min(88svh, 100%); width: auto; max-width: none;
+  object-fit: contain; object-position: 50% 100%;
+  pointer-events: none;
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0, #000 14%, #000 92%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0, #000 14%, #000 92%, transparent 100%),
+    linear-gradient(to right, transparent 0, #000 12%, #000 88%, transparent 100%);
+  mask-composite: intersect;
+}
+@media (max-aspect-ratio: 4 / 5) {
+  /* Portrait phones: width-bound instead, figures sit in lower half. */
+  .hero-bg-figure { width: 150vw; height: auto; max-height: 72svh; object-fit: cover; object-position: 50% 100%; }
+}
 .hero-veil {
-  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  /* Stronger cream at top (names) and bottom (date/countdown),
+     clearest through the middle where the figures stand. */
   background:
-    radial-gradient(ellipse 75% 62% at 50% 46%, rgba(255, 250, 244, 0.72), rgba(255, 250, 244, 0.38) 62%, rgba(253, 246, 243, 0.55)),
-    linear-gradient(rgba(255, 250, 244, 0.42), rgba(255, 250, 244, 0.18) 45%, rgba(253, 246, 243, 0.72));
+    linear-gradient(rgba(255, 250, 244, 0.82), rgba(255, 250, 244, 0.34) 34%, rgba(255, 250, 244, 0.12) 52%, rgba(253, 246, 243, 0.55) 78%, rgba(253, 246, 243, 0.85));
 }
 .floral { position: absolute; width: clamp(150px, 26vw, 300px); color: var(--rose); pointer-events: none; z-index: 1; opacity: 0.75; }
 .floral-tl { top: 3.2rem; left: -1.5rem; }
@@ -211,9 +241,14 @@ img { max-width: 100%; }
 .hero-inner {
   position: relative; z-index: 2;
   width: 100%; max-width: 880px; height: 100%; min-height: 0;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   gap: clamp(0.3rem, 1.4svh, 0.9rem);
+  /* Cream halo keeps overlaid text readable over the illustration. */
+  text-shadow: 0 1px 18px rgba(255, 250, 244, 0.95), 0 0 6px rgba(255, 250, 244, 0.9);
 }
+/* Pushes date/countdown/button to the bottom, leaving the middle of
+   the hero open so the background figures show through. */
+.hero-inner .hero-spacer { margin-top: auto; }
 .hero-inner > * { flex: none; margin-top: 0; margin-bottom: 0; }
 .monogram {
   width: 92px; height: 92px; margin: 0 auto 1.6rem;
@@ -231,6 +266,17 @@ img { max-width: 100%; }
 .hero .monogram {
   width: clamp(48px, 8svh, 76px); height: clamp(48px, 8svh, 76px);
   font-size: clamp(0.95rem, 2svh, 1.2rem);
+}
+/* Generated JQ monogram image: circular crop, cream blends via multiply. */
+.monogram-image { overflow: hidden; border: 0; background: transparent; }
+.monogram-image::after { display: none; }
+.monogram-image img {
+  width: 100%; height: 100%; object-fit: cover;
+  transform: scale(1.32);
+  mix-blend-mode: multiply;
+}
+.hero .monogram-image {
+  width: clamp(72px, 13svh, 118px); height: clamp(72px, 13svh, 118px);
 }
 .hero .script { font-size: clamp(1.45rem, min(5vw, 4svh), 2.3rem); }
 .hero .eyebrow { margin: 0; }
@@ -250,38 +296,6 @@ img { max-width: 100%; }
   margin: 0.08em 0;
 }
 .hero .ornament { margin: 0.2rem auto; }
-.hero-photo {
-  /* The flexible element: takes leftover height, never pushes the
-     rest of the hero off screen. */
-  flex: 0 1 auto; min-height: 0;
-  width: min(420px, 82vw);
-  position: relative;
-  display: flex; justify-content: center;
-}
-.hero-photo::after {
-  content: ''; position: absolute; inset: -14px -14px auto auto;
-  width: 100%; height: 100%;
-  border: 1px solid var(--gold-soft);
-  border-radius: 999px 999px 18px 18px;
-  z-index: -1;
-}
-.hero-photo img {
-  display: block; width: auto; max-width: 100%;
-  height: 100%; max-height: 30svh; aspect-ratio: 4 / 5; object-fit: cover;
-  border-radius: 999px 999px 18px 18px;
-  box-shadow: var(--shadow-lift);
-}
-/* Dummy groom + bride illustration: wide cream scene, so frame it in a
-   wider arch and let the cream ground blend into the hero veil. A soft
-   radial mask fades the illustration edges into the petals behind it. */
-.hero-figures { width: min(540px, 90vw); }
-.hero-figures img {
-  width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: 50% 42%;
-  border-radius: 999px 999px 18px 18px;
-  box-shadow: none;
-  -webkit-mask-image: radial-gradient(ellipse 88% 92% at 50% 46%, #000 62%, transparent 98%);
-  mask-image: radial-gradient(ellipse 88% 92% at 50% 46%, #000 62%, transparent 98%);
-}
 .hero-date {
   font-family: var(--sans); font-size: clamp(0.9rem, 2.6vw, 1.15rem);
   letter-spacing: 0.42em; text-transform: uppercase; color: var(--ink);
@@ -298,6 +312,10 @@ img { max-width: 100%; }
 .countdown {
   display: flex; justify-content: center; align-items: stretch;
   width: 100%; max-width: 560px;
+  background: rgba(255, 250, 244, 0.5);
+  border: 1px solid rgba(194, 161, 92, 0.35);
+  border-radius: 18px; padding: 0.45rem 0.6rem;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
 .count-unit { flex: 1; padding: 0.2rem 0.4rem; }
 .count-unit + .count-unit { border-left: 1px solid rgba(194, 161, 92, 0.45); }
@@ -773,7 +791,6 @@ tr.declined, tr.hidden-wish { opacity: 0.55; }
   .hero .script { font-size: 1.45rem; }
   .hero-name { font-size: clamp(2rem, min(11vw, 10svh), 3.6rem); }
   .hero-names .amp { font-size: clamp(1.4rem, min(6vw, 6svh), 2.2rem); }
-  .hero-photo img { max-height: 22svh; }
   .count-unit strong { font-size: clamp(1.4rem, min(7vw, 6.5svh), 2.2rem); }
   .hero .btn-lux { min-height: 44px; padding-top: 0.65rem; padding-bottom: 0.65rem; }
   .scroll-cue { width: 22px; height: 36px; bottom: 0.8rem; }

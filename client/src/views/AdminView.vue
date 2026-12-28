@@ -541,7 +541,7 @@ function logout() {
       <form @submit.prevent="saveSettings">
         <label>Couple names <input v-model="settings.coupleNames" /></label>
         <label>Wedding date <input v-model="settings.weddingDate" placeholder="Saturday, 12 June 2027" /></label>
-        <label>Countdown to <input v-model="settings.countdownAt" type="datetime-local" /></label>
+        <label>Countdown to (same day as wedding date; time optional) <input v-model="settings.countdownAt" type="datetime-local" /></label>
         <label>Hero image URL <input v-model="settings.heroImageUrl" placeholder="https://…" /></label>
         <label>Venue <input v-model="settings.venue" placeholder="Venue name, city" /></label>
         <label>Venue address <input v-model="settings.venueAddress" placeholder="Street, district, city" /></label>
