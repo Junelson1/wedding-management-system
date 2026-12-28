@@ -213,24 +213,24 @@ img { max-width: 100%; }
 /* Generated flower-circle wreath (transparent PNG) framing the
    couple, centred behind the figures in the lower hero. */
 .hero-flower-circle {
-  position: absolute; left: 50%; bottom: -4svh; z-index: 1;
+  position: absolute; left: 50%; bottom: -6svh; z-index: 1;
   transform: translateX(-50%);
-  height: min(76svh, 94vw); width: min(76svh, 94vw);
+  height: min(88svh, 98vw); width: min(88svh, 98vw);
   object-fit: contain;
   pointer-events: none;
 }
 .hero-bg-figure {
   position: absolute; left: 50%; bottom: 0; z-index: 2;
   transform: translateX(-50%);
-  height: min(64svh, 100%); width: auto; max-width: 92vw;
+  height: min(74svh, 100%); width: auto; max-width: 98vw;
   object-fit: contain; object-position: 50% 100%;
   pointer-events: none;
 }
 @media (max-aspect-ratio: 4 / 5) {
   /* Portrait phones: arch fills the width, couple big inside it,
      heads still clear of the compact names block. */
-  .hero-flower-circle { height: min(72svh, 112vw); width: min(72svh, 112vw); bottom: -2svh; }
-  .hero-bg-figure { height: min(60svh, 100%); max-width: 100vw; }
+  .hero-flower-circle { height: min(84svh, 124vw); width: min(84svh, 124vw); bottom: -4svh; }
+  .hero-bg-figure { height: min(70svh, 100%); max-width: 104vw; }
 }
 .hero-veil {
   position: absolute; inset: 0; z-index: 0; pointer-events: none;
@@ -311,7 +311,7 @@ img { max-width: 100%; }
   mix-blend-mode: multiply;
 }
 .hero .monogram-image {
-  width: clamp(60px, 10svh, 94px); height: clamp(60px, 10svh, 94px);
+  width: clamp(54px, 8.5svh, 80px); height: clamp(54px, 8.5svh, 80px);
 }
 .hero .script { font-size: clamp(1.3rem, min(5vw, 3.4svh), 2rem); color: var(--rose-deep); }
 .hero .eyebrow { margin: 0; color: var(--ink-soft); font-weight: 500; }
@@ -320,7 +320,7 @@ img { max-width: 100%; }
   line-height: 1.04;
   letter-spacing: 0.01em;
 }
-.hero-name { display: block; font-size: clamp(2.2rem, 10vw, 4.6rem); font-size: clamp(2.1rem, min(10vw, 5.9svh), 4.6rem); }
+.hero-name { display: block; font-size: clamp(2.2rem, 10vw, 4.6rem); font-size: clamp(2rem, min(10vw, 5.4svh), 4.2rem); }
 .hero-names .amp {
   display: block;
   font-family: var(--script);
@@ -828,8 +828,8 @@ tr.declined, tr.hidden-wish { opacity: 0.55; }
   .hero .script { font-size: 1.3rem; }
   .hero-name { font-size: clamp(1.8rem, min(11vw, 8svh), 3rem); }
   .hero-names .amp { font-size: clamp(1.2rem, min(6vw, 5svh), 1.9rem); }
-  .hero-flower-circle { height: min(70svh, 94vw); width: min(70svh, 94vw); }
-  .hero-bg-figure { height: min(58svh, 100%); }
+  .hero-flower-circle { height: min(80svh, 98vw); width: min(80svh, 98vw); }
+  .hero-bg-figure { height: min(66svh, 100%); }
   .count-unit strong { font-size: clamp(1.4rem, min(7vw, 6.5svh), 2.2rem); }
   .hero-strip .btn-lux { min-height: 44px; padding-top: 0.65rem; padding-bottom: 0.65rem; }
   .scroll-cue { width: 22px; height: 36px; bottom: 0.8rem; }
