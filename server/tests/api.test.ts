@@ -3,17 +3,31 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import {
   DEFAULT_SETTINGS,
+  type FaqInput,
+  type FaqItem,
+  type GalleryInput,
+  type GalleryItem,
   type Repo,
   type Rsvp,
   type RsvpInput,
+  type RundownInput,
+  type RundownItem,
   type Settings,
+  type StoryEntry,
+  type StoryInput,
   type WeddingTable,
+  type Wish,
 } from '../src/types.js';
 
 class InMemoryRepo implements Repo {
   settings: Settings = { ...DEFAULT_SETTINGS, coupleNames: 'Test & Partner' };
   rsvps: Rsvp[] = [];
   tables: WeddingTable[] = [];
+  gallery: GalleryItem[] = [];
+  rundown: RundownItem[] = [];
+  story: StoryEntry[] = [];
+  faqs: FaqItem[] = [];
+  wishes: Wish[] = [];
   private nextId = 1;
 
   async getSettings() { return { ...this.settings }; }
@@ -70,6 +84,82 @@ class InMemoryRepo implements Repo {
     r.tableId = tableId;
     r.seatNumber = tableId === null ? null : seatNumber;
     return { ...r };
+  }
+
+  private sorted<T extends { sortOrder: number; id: number }>(items: T[]) {
+    return [...items].sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id).map((i) => ({ ...i }));
+  }
+  async listGallery() { return this.sorted(this.gallery); }
+  async createGallery(input: GalleryInput) {
+    const item = { id: this.nextId++, ...input }; this.gallery.push(item); return { ...item };
+  }
+  async updateGallery(id: number, input: GalleryInput) {
+    const item = this.gallery.find((i) => i.id === id); if (!item) return null;
+    Object.assign(item, input); return { ...item };
+  }
+  async deleteGallery(id: number) {
+    const before = this.gallery.length;
+    this.gallery = this.gallery.filter((i) => i.id !== id);
+    return this.gallery.length < before;
+  }
+  async listRundown() { return this.sorted(this.rundown); }
+  async createRundown(input: RundownInput) {
+    const item = { id: this.nextId++, ...input }; this.rundown.push(item); return { ...item };
+  }
+  async updateRundown(id: number, input: RundownInput) {
+    const item = this.rundown.find((i) => i.id === id); if (!item) return null;
+    Object.assign(item, input); return { ...item };
+  }
+  async deleteRundown(id: number) {
+    const before = this.rundown.length;
+    this.rundown = this.rundown.filter((i) => i.id !== id);
+    return this.rundown.length < before;
+  }
+  async listStory() { return this.sorted(this.story); }
+  async createStory(input: StoryInput) {
+    const item = { id: this.nextId++, ...input }; this.story.push(item); return { ...item };
+  }
+  async updateStory(id: number, input: StoryInput) {
+    const item = this.story.find((i) => i.id === id); if (!item) return null;
+    Object.assign(item, input); return { ...item };
+  }
+  async deleteStory(id: number) {
+    const before = this.story.length;
+    this.story = this.story.filter((i) => i.id !== id);
+    return this.story.length < before;
+  }
+  async listFaqs() { return this.sorted(this.faqs); }
+  async createFaq(input: FaqInput) {
+    const item = { id: this.nextId++, ...input }; this.faqs.push(item); return { ...item };
+  }
+  async updateFaq(id: number, input: FaqInput) {
+    const item = this.faqs.find((i) => i.id === id); if (!item) return null;
+    Object.assign(item, input); return { ...item };
+  }
+  async deleteFaq(id: number) {
+    const before = this.faqs.length;
+    this.faqs = this.faqs.filter((i) => i.id !== id);
+    return this.faqs.length < before;
+  }
+  async createWish(name: string, message: string): Promise<Wish> {
+    const wish: Wish = {
+      id: this.nextId++, name, message, visible: true, createdAt: new Date().toISOString(),
+    };
+    this.wishes.push(wish);
+    return { ...wish };
+  }
+  async listVisibleWishes() {
+    return [...this.wishes].reverse().filter((w) => w.visible).map((w) => ({ ...w }));
+  }
+  async listWishes() { return [...this.wishes].reverse().map((w) => ({ ...w })); }
+  async setWishVisible(id: number, visible: boolean) {
+    const wish = this.wishes.find((w) => w.id === id); if (!wish) return null;
+    wish.visible = visible; return { ...wish };
+  }
+  async deleteWish(id: number) {
+    const before = this.wishes.length;
+    this.wishes = this.wishes.filter((w) => w.id !== id);
+    return this.wishes.length < before;
   }
 }
 
@@ -198,5 +288,89 @@ describe('seat assignment', () => {
     expect(edited.body.partySize).toBe(3);
     expect((await request(app).delete(`/api/admin/rsvps/${guest.id}`).set(auth())).status).toBe(204);
     expect(repo.rsvps).toHaveLength(0);
+  });
+});
+
+describe('content sections', () => {
+  it('requires admin auth for content writes', async () => {
+    expect((await request(app).post('/api/admin/gallery')
+      .send({ imageUrl: 'https://example.com/a.jpg' })).status).toBe(401);
+    expect((await request(app).post('/api/admin/rundown')
+      .send({ title: 'Ceremony' })).status).toBe(401);
+    expect((await request(app).get('/api/admin/wishes')).status).toBe(401);
+  });
+
+  it('creates, orders, edits and deletes gallery and rundown items', async () => {
+    const second = await request(app).post('/api/admin/gallery').set(auth())
+      .send({ imageUrl: 'https://example.com/b.jpg', caption: 'B', sortOrder: 2 });
+    expect(second.status).toBe(201);
+    await request(app).post('/api/admin/gallery').set(auth())
+      .send({ imageUrl: 'https://example.com/a.jpg', caption: 'A', sortOrder: 1 });
+    expect((await request(app).post('/api/admin/gallery').set(auth())
+      .send({ imageUrl: 'not-a-url' })).status).toBe(400);
+
+    await request(app).post('/api/admin/rundown').set(auth())
+      .send({ timeLabel: '18:00', title: 'Dinner', description: '', sortOrder: 2 });
+    const ceremony = await request(app).post('/api/admin/rundown').set(auth())
+      .send({ timeLabel: '17:00', title: 'Ceremony', description: 'Vows', sortOrder: 1 });
+    expect(ceremony.status).toBe(201);
+    expect((await request(app).post('/api/admin/rundown').set(auth()).send({})).status).toBe(400);
+
+    const content = await request(app).get('/api/content');
+    expect(content.status).toBe(200);
+    expect(content.body.gallery.map((g: GalleryItem) => g.caption)).toEqual(['A', 'B']);
+    expect(content.body.rundown.map((r: RundownItem) => r.title)).toEqual(['Ceremony', 'Dinner']);
+    expect(content.body.settings.coupleNames).toBe('Test & Partner');
+
+    const edited = await request(app).put(`/api/admin/rundown/${ceremony.body.id}`).set(auth())
+      .send({ timeLabel: '16:30', title: 'Ceremony', description: 'Vows', sortOrder: 1 });
+    expect(edited.body.timeLabel).toBe('16:30');
+    expect((await request(app).delete(`/api/admin/gallery/${second.body.id}`).set(auth())).status).toBe(204);
+    expect(repo.gallery).toHaveLength(1);
+    expect((await request(app).put('/api/admin/gallery/9999').set(auth())
+      .send({ imageUrl: 'https://example.com/x.jpg' })).status).toBe(404);
+  });
+
+  it('serves story and FAQ content publicly', async () => {
+    await request(app).post('/api/admin/story').set(auth())
+      .send({ dateLabel: '2022', title: 'How we met', description: 'A cafe.', imageUrl: '', sortOrder: 1 });
+    await request(app).post('/api/admin/faqs').set(auth())
+      .send({ question: 'Plus-one?', answer: 'Check your invitation.', sortOrder: 1 });
+    const content = await request(app).get('/api/content');
+    expect(content.body.story[0].title).toBe('How we met');
+    expect(content.body.faqs[0].question).toBe('Plus-one?');
+  });
+});
+
+describe('wishes wall', () => {
+  it('accepts a public wish and shows it on the wall', async () => {
+    const res = await request(app).post('/api/wishes')
+      .send({ name: 'Aunt May', message: 'Congratulations!' });
+    expect(res.status).toBe(201);
+    expect((await request(app).post('/api/wishes').send({ name: 'X' })).status).toBe(400);
+    const content = await request(app).get('/api/content');
+    expect(content.body.wishes).toHaveLength(1);
+    expect(content.body.wishes[0].message).toBe('Congratulations!');
+  });
+
+  it('saves a wish sent together with an RSVP', async () => {
+    await request(app).post('/api/rsvps').send({
+      name: 'Bob', contact: 'bob@example.com', attending: true, partySize: 1,
+      wish: 'So happy for you both!',
+    });
+    expect(repo.wishes).toHaveLength(1);
+    expect(repo.wishes[0].name).toBe('Bob');
+  });
+
+  it('lets admin hide and delete wishes; hidden wishes leave the public wall', async () => {
+    const wish = await repo.createWish('Spam', 'Buy stuff');
+    const hidden = await request(app).put(`/api/admin/wishes/${wish.id}`).set(auth())
+      .send({ visible: false });
+    expect(hidden.body.visible).toBe(false);
+    expect((await request(app).get('/api/content')).body.wishes).toHaveLength(0);
+    const adminList = await request(app).get('/api/admin/wishes').set(auth());
+    expect(adminList.body).toHaveLength(1);
+    expect((await request(app).delete(`/api/admin/wishes/${wish.id}`).set(auth())).status).toBe(204);
+    expect(repo.wishes).toHaveLength(0);
   });
 });
