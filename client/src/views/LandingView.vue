@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
-import { api, MEAL_OPTIONS, type PublicContent } from '../api';
+import { api, ApiError, MEAL_OPTIONS, type PublicContent } from '../api';
 import { lang, mealLabel, setLang, t } from '../i18n';
 import { startMusic, stopMusic } from '../music';
 // Falling-petals hero assets live at client/petals.mp4 + client/petals.jpg
@@ -113,11 +113,15 @@ const vReveal = {
 // guest name and party size from the database, so editing the URL
 // cannot change who the invitation is for or how many seats it allows.
 // The name field is read-only for invited guests; party size can be
-// chosen from 1 up to the invitation size.
+// chosen from 1 up to the invitation size. The link is single-use:
+// once replied, reopening it shows the recorded-reply state.
 // Legacy ?guest=&party= links are ignored (plain RSVP, cap 3).
+const thanksTable = ref<string | null>(null);
+const thanksSeat = ref<number | null>(null);
 const wishForm = reactive({ name: '', message: '' });
 const invitedName = ref('');
 const invitedPartyMax = ref<number | null>(null);
+const inviteAlreadyResponded = ref(false);
 async function applyInviteParams() {
   const token = new URLSearchParams(window.location.search).get('invite')?.trim();
   if (!token) return;
@@ -130,6 +134,15 @@ async function applyInviteParams() {
     invitedPartyMax.value = Math.min(Math.max(invite.partySize, 1), 3);
     // Default to the full invitation; the guest can choose fewer.
     form.partySize = invitedPartyMax.value;
+    // Single-use link: a recorded reply replaces the form with the
+    // thank-you / already-responded state.
+    inviteAlreadyResponded.value = invite.responded;
+    if (invite.responded) {
+      form.attending = invite.attending ?? true;
+      thanksTable.value = invite.tableName;
+      thanksSeat.value = invite.seatNumber;
+      done.value = true;
+    }
   } catch {
     // Tampered/unknown link: no greeting or lock, normal RSVP still works.
   }
@@ -211,9 +224,6 @@ function downloadIcs() {
   URL.revokeObjectURL(url);
 }
 
-const thanksTable = ref<string | null>(null);
-const thanksSeat = ref<number | null>(null);
-
 async function load() {
   try {
     content.value = await api.content();
@@ -248,7 +258,18 @@ async function submit() {
     done.value = true;
     load(); // refresh wishes wall if a wish was sent with the RSVP
   } catch (e) {
-    error.value = lang.value === 'id' ? t.value.genericError : e instanceof Error ? e.message : t.value.genericError;
+    if (form.inviteToken && e instanceof ApiError && e.status === 409) {
+      // Already replied (e.g. in another tab): show that recorded
+      // reply instead of leaving an editable form up.
+      await applyInviteParams();
+      if (!inviteAlreadyResponded.value) {
+        inviteAlreadyResponded.value = true;
+        done.value = true;
+      }
+      error.value = '';
+    } else {
+      error.value = lang.value === 'id' ? t.value.genericError : e instanceof Error ? e.message : t.value.genericError;
+    }
   } finally {
     submitting.value = false;
   }
@@ -538,7 +559,8 @@ onMounted(() => {
           <div class="monogram small monogram-image" aria-hidden="true"><img :src="monogramImage" alt="" /></div>
           <p class="script">{{ t.merci }}</p>
           <h2>{{ t.thanksHeading(form.name) }}</h2>
-          <p v-if="form.attending">{{ t.thanksAttending }}</p>
+          <p v-if="inviteAlreadyResponded">{{ t.alreadyResponded }}</p>
+          <p v-else-if="form.attending">{{ t.thanksAttending }}</p>
           <p v-else>{{ t.thanksDeclined }}</p>
           <p v-if="form.attending && thanksTable" class="thanks-table">
             {{ t.yourTable(thanksTable) }}<span v-if="thanksSeat"> · {{ t.yourSeat(thanksSeat) }}</span>

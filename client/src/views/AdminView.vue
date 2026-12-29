@@ -276,6 +276,12 @@ const addInvite = () => run(async () => {
 const saveInvite = (i: Invite) => run(() => api.updateInvite(i), 'Invite saved.');
 const removeInvite = (i: Invite) =>
   confirm(`Delete invitation for ${i.name}?`) && run(() => api.deleteInvite(i.id), 'Invite deleted.');
+// Invite links are single-use; deleting the recorded RSVP re-enables
+// the same link so the guest can reply again.
+const resetInviteReply = (i: Invite) =>
+  i.rsvpId !== null &&
+  confirm(`Reset reply from ${i.name}? Their invite link can be used again.`) &&
+  run(() => api.deleteRsvp(i.rsvpId!), 'Reply reset — invite link can be used again.');
 
 // CSV import: Name,Contact,Party size (header optional, quotes supported).
 function parseCsv(text: string): string[][] {
@@ -515,6 +521,7 @@ function logout() {
               </td>
               <td class="actions">
                 <button class="ghost" @click="saveInvite(i)">Save</button>
+                <button v-if="i.rsvpId !== null" class="ghost" @click="resetInviteReply(i)">Reset reply</button>
                 <button class="ghost danger" @click="removeInvite(i)">Delete</button>
               </td>
             </tr>

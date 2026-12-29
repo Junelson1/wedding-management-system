@@ -57,7 +57,18 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
       res.status(404).json({ error: 'This invitation link is not recognised.' });
       return;
     }
-    res.json({ name: invite.name, partySize: Math.min(invite.partySize, 3) });
+    // Invite links are single-use: once this invitation has an RSVP,
+    // reopening the link shows the recorded reply instead of the form.
+    const existing = await repo.findRsvpByInvite(invite.id);
+    const table = existing?.tableId ? await repo.getTable(existing.tableId) : null;
+    res.json({
+      name: invite.name,
+      partySize: Math.min(invite.partySize, 3),
+      responded: Boolean(existing),
+      attending: existing?.attending ?? null,
+      tableName: table?.name ?? null,
+      seatNumber: existing?.seatNumber ?? null,
+    });
   }));
 
   app.post('/api/rsvps', wrap(async (req, res) => {
@@ -67,7 +78,6 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
       return;
     }
     let value = result.value;
-    let existing = null;
     // Only a signed invite token links an RSVP to an invitation. Any
     // inviteId/guest/party values a guest puts in the URL or request
     // body are ignored, so they cannot claim another name or a bigger
@@ -90,11 +100,31 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
       if (value.attending && value.partySize > inviteCap) {
         value = { ...value, partySize: inviteCap };
       }
-      existing = await repo.findRsvpByInvite(invite.id);
+      const existing = await repo.findRsvpByInvite(invite.id);
+      if (existing) {
+        res.status(409).json({
+          error: 'Your reply has already been recorded. Please contact the couple if you need to change it.',
+        });
+        return;
+      }
     }
-    const rsvp = existing
-      ? (await repo.updateRsvp(existing.id, value)) ?? existing
-      : await repo.createRsvp(value);
+    let rsvp;
+    try {
+      rsvp = await repo.createRsvp(value);
+    } catch (err) {
+      // Simultaneous submits can both pass the check above; the unique
+      // invite index then rejects the second insert. Surface that as
+      // the same already-recorded conflict, not a generic 500.
+      const pgErr = err as { code?: string; constraint?: string };
+      if (value.inviteId && pgErr.code === '23505'
+        && (!pgErr.constraint || pgErr.constraint.includes('invite'))) {
+        res.status(409).json({
+          error: 'Your reply has already been recorded. Please contact the couple if you need to change it.',
+        });
+        return;
+      }
+      throw err;
+    }
     // Optional wish sent together with the RSVP goes on the wishes wall.
     const wish = (req.body as { wish?: unknown })?.wish;
     if (typeof wish === 'string' && wish.trim()) {

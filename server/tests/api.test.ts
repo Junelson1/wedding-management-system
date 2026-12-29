@@ -517,7 +517,7 @@ describe('invites, check-in and health', () => {
     expect(list.body.every((i: Invite) => i.respondedAttending === null)).toBe(true);
   });
 
-  it('locks name to the invitation, lets party size be chosen up to it, updates instead of duplicating', async () => {
+  it('locks name to the invitation, lets party size be chosen up to it, single-use link', async () => {
     const created = await request(app).post('/api/admin/invites').set(auth())
       .send({ name: 'Aunt May', contact: '', partySize: 2 });
     const inviteToken = created.body.inviteToken as string;
@@ -526,7 +526,10 @@ describe('invites, check-in and health', () => {
     expect(inviteToken).not.toContain('Aunt');
     const lookup = await request(app).get(`/api/invite?token=${encodeURIComponent(inviteToken)}`);
     expect(lookup.status).toBe(200);
-    expect(lookup.body).toEqual({ name: 'Aunt May', partySize: 2 });
+    expect(lookup.body).toEqual({
+      name: 'Aunt May', partySize: 2, responded: false,
+      attending: null, tableName: null, seatNumber: null,
+    });
     // Edited name is ignored (DB invite name wins); party size above
     // the invitation is clamped to it.
     const first = await request(app).post('/api/rsvps').send({
@@ -539,17 +542,48 @@ describe('invites, check-in and health', () => {
     expect(repo.rsvps[0].inviteId).toBe(created.body.id);
     const table = await repo.createTable('Table 3', 10);
     await repo.assignGuest(repo.rsvps[0].id, table.id, 1);
-    // Party size is changeable below the invitation size (not fixed).
+    // Single-use link: a second submit is rejected and changes
+    // nothing (no update, no duplicate, no extra wish).
     const second = await request(app).post('/api/rsvps').send({
-      inviteToken, name: 'Edited Again', attending: true, partySize: 1,
+      inviteToken, name: 'Edited Again', attending: false, partySize: 1,
+      wish: 'second wish',
     });
+    expect(second.status).toBe(409);
+    expect(second.body.error).toContain('already been recorded');
     expect(repo.rsvps).toHaveLength(1);
     expect(repo.rsvps[0].name).toBe('Aunt May');
-    expect(repo.rsvps[0].partySize).toBe(1);
-    expect(second.body.tableName).toBe('Table 3');
+    expect(repo.rsvps[0].attending).toBe(true);
+    expect(repo.rsvps[0].partySize).toBe(2);
+    expect(repo.wishes).toHaveLength(0);
+    // Reopening the link reports the recorded reply for the
+    // already-responded state.
+    const reopened = await request(app).get(`/api/invite?token=${encodeURIComponent(inviteToken)}`);
+    expect(reopened.body).toEqual({
+      name: 'Aunt May', partySize: 2, responded: true,
+      attending: true, tableName: 'Table 3', seatNumber: 1,
+    });
     const list = await request(app).get('/api/admin/invites').set(auth());
     expect(list.body[0].respondedAttending).toBe(true);
     expect(list.body[0].inviteToken).toBe(inviteToken);
+    // Admin reset (deleting the RSVP) re-enables the same link.
+    expect((await request(app).delete(`/api/admin/rsvps/${repo.rsvps[0].id}`).set(auth())).status).toBe(204);
+    const afterReset = await request(app).get(`/api/invite?token=${encodeURIComponent(inviteToken)}`);
+    expect(afterReset.body.responded).toBe(false);
+    const third = await request(app).post('/api/rsvps').send({
+      inviteToken, name: 'Edited Again', attending: true, partySize: 1,
+    });
+    expect(third.status).toBe(201);
+    expect(repo.rsvps).toHaveLength(1);
+    expect(repo.rsvps[0].name).toBe('Aunt May');
+    expect(repo.rsvps[0].partySize).toBe(1);
+  });
+
+  it('plain RSVP without an invite link can still be submitted more than once', async () => {
+    const body = { name: 'Walk In', attending: true, partySize: 1 };
+    expect((await request(app).post('/api/rsvps').send(body)).status).toBe(201);
+    expect((await request(app).post('/api/rsvps').send(body)).status).toBe(201);
+    expect(repo.rsvps).toHaveLength(2);
+    expect(repo.rsvps.every((r) => r.inviteId === null)).toBe(true);
   });
 
   it('rejects tampered or unsigned invite tokens', async () => {

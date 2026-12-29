@@ -83,9 +83,12 @@ the new code; until it runs, the landing's content sections cannot load.
   RSVP with the name read-only (the server always stores the invite
   name, whatever is submitted). Party size is changeable from 1 up to
   the invitation size (maximum 3 total, including the guest; enforced
-  on the server too; re-submitting
-  updates their reply instead of duplicating it, and the thank-you
-  screen shows their table once seated). Old `?guest=&party=` links no
+  on the server too). Invite links are **single-use**: once a guest has
+  replied, reopening the link shows their recorded reply (with their
+  table once seated) instead of the form, and further submits are
+  rejected (409) — guests contact the couple to change a reply, and
+  Admin → Invites → **Reset reply** (or deleting the RSVP) re-enables
+  the link. Old `?guest=&party=` links no
   longer personalize anything — they just open the normal RSVP.
 - **WhatsApp sharing**: per invite, copy the link, copy a ready bilingual
   (EN/ID) WhatsApp message, or open WhatsApp directly when the contact is a

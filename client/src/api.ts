@@ -63,6 +63,22 @@ export interface WeddingTable {
   guests: Rsvp[];
 }
 
+export interface InviteLookup {
+  name: string;
+  partySize: number;
+  responded: boolean;
+  attending: boolean | null;
+  tableName: string | null;
+  seatNumber: number | null;
+}
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 const TOKEN_KEY = 'wedding-admin-token';
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (t: string | null) =>
@@ -75,7 +91,7 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(url, { ...init, headers });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error || `Request failed (${res.status})`);
+  if (!res.ok) throw new ApiError((data as { error?: string }).error || `Request failed (${res.status})`, res.status);
   return data as T;
 }
 
@@ -85,7 +101,7 @@ export const api = {
   submitWish: (name: string, message: string) =>
     request<Wish>('/api/wishes', { method: 'POST', body: JSON.stringify({ name, message }) }),
   inviteByToken: (token: string) =>
-    request<{ name: string; partySize: number }>(`/api/invite?token=${encodeURIComponent(token)}`),
+    request<InviteLookup>(`/api/invite?token=${encodeURIComponent(token)}`),
   submitRsvp: (body: unknown) =>
     request<{ id: number; attending: boolean; tableName: string | null; seatNumber: number | null }>('/api/rsvps', { method: 'POST', body: JSON.stringify(body) }),
   login: (password: string) =>

@@ -14,4 +14,7 @@ CREATE TABLE IF NOT EXISTS invites (
 ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS invite_id INTEGER REFERENCES invites(id) ON DELETE SET NULL;
 ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
 
-CREATE INDEX IF NOT EXISTS rsvps_invite_idx ON rsvps (invite_id);
+-- One RSVP per invitation: invite links are single-use.
+CREATE UNIQUE INDEX IF NOT EXISTS rsvps_invite_id_unique
+  ON rsvps (invite_id)
+  WHERE invite_id IS NOT NULL;
