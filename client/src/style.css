@@ -210,51 +210,59 @@ img { max-width: 100%; }
    of the frame) as hero background: anchored bottom-centre, sized so
    the heads stay clear of the names above. No blend/mask needed —
    the PNG alpha lets petals and veil show around the figures. */
-/* Generated flower-circle wreath (transparent PNG) framing the
-   couple, centred behind the figures in the lower hero. Soft
-   opacity on wreath (0.82) and couple (0.88), matching the
-   in-app artifact, for a dreamy blend
-   with the petals, faces and words still clear. */
-.hero-flower-circle {
-  position: absolute; left: 50%; bottom: -6svh; z-index: 1;
+/* Artifact hero composition, back to front: petals video, wide
+   floral arch (0.85) spanning the top/sides, couple (0.88) lower
+   centre inside the arch, then veil and text. No big flower
+   circle — the arch is the main flower, JQ wreath small at top
+   centre, like the in-app invitation screenshot. The arch PNG is
+   the exact artifact export (1920x1280 landscape, transparent
+   centre, floral sides running the full height), so it is sized
+   by height — exactly one screen tall at natural aspect, centred,
+   feet at the hero bottom like the artifact; on squarer viewports
+   the sides crop symmetrically, clipped by the one-screen box. */
+.hero-flower-arch {
+  position: absolute; left: 50%; top: 0; z-index: 1;
   transform: translateX(-50%);
-  height: min(88svh, 98vw); width: min(88svh, 98vw);
-  object-fit: contain;
-  opacity: 0.82;
+  height: 100svh; width: auto; max-width: none;
+  opacity: 0.85;
   pointer-events: none;
 }
 .hero-bg-figure {
-  position: absolute; left: 50%; bottom: 0; z-index: 2;
+  position: absolute; left: 50%; bottom: 0; z-index: 3;
   transform: translateX(-50%);
-  height: min(74svh, 100%); width: auto; max-width: 98vw;
+  height: min(58svh, 100%); width: auto; max-width: 92vw;
   object-fit: contain; object-position: 50% 100%;
   opacity: 0.88;
   pointer-events: none;
 }
 @media (max-aspect-ratio: 4 / 5) {
-  /* Portrait phones: arch fills the width, couple big inside it,
-     heads still clear of the compact names block. */
-  .hero-flower-circle { height: min(84svh, 124vw); width: min(84svh, 124vw); bottom: -4svh; }
-  .hero-bg-figure { height: min(70svh, 100%); max-width: 104vw; }
+  /* Portrait phones: widen the landscape arch past the viewport
+     so the corner cascades stay in frame at both sides (instead
+     of shrinking to a shallow strip across the top), couple
+     lower centre inside it, heads clear of the names. */
+  .hero-flower-arch { width: 175vw; height: auto; }
+  .hero-bg-figure { height: min(56svh, 100%); max-width: 100vw; }
 }
 .hero-veil {
-  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  position: absolute; inset: 0; z-index: 4; pointer-events: none;
   /* Strong cream behind the words: near-opaque at top (monogram,
      script, names) and bottom (date/countdown panel), lightest
      through the middle where the couple and arch show. A soft
      radial pool behind the names adds extra separation. */
   background:
-    radial-gradient(ellipse 76% 36% at 50% 15%, rgba(255, 250, 244, 0.92), transparent 72%),
-    linear-gradient(rgba(255, 250, 244, 0.92), rgba(255, 250, 244, 0.55) 32%, rgba(255, 250, 244, 0.08) 55%, rgba(253, 246, 243, 0.18));
+    radial-gradient(ellipse 62% 34% at 50% 16%, rgba(255, 250, 244, 0.82), transparent 72%),
+    linear-gradient(rgba(255, 250, 244, 0.55), rgba(255, 250, 244, 0.28) 32%, rgba(255, 250, 244, 0.05) 55%, rgba(253, 246, 243, 0.14));
 }
-.floral { position: absolute; width: clamp(150px, 26vw, 300px); color: var(--rose); pointer-events: none; z-index: 2; opacity: 0.75; }
+/* Corner line-florals hidden in hero — the arch is the flower. */
+.hero .floral { display: none; }
+.floral { position: absolute; width: clamp(150px, 26vw, 300px); color: var(--rose); pointer-events: none; z-index: 5; opacity: 0.75; }
 .floral-tl { top: 3.2rem; left: -1.5rem; }
 .floral-br { bottom: -1rem; right: -1.5rem; transform: rotate(180deg); color: var(--lavender); }
 /* Flex column capped at the hero's content box: spacing and type scale
    with viewport height (svh) so everything fits one screen, and the
    optional hero photo is the one element allowed to shrink. */
 .hero-inner {
-  position: relative; z-index: 3;
+  position: relative; z-index: 6;
   width: 100%; max-width: 880px; height: 100%; min-height: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   gap: clamp(0.25rem, 1.1svh, 0.7rem);
@@ -320,20 +328,22 @@ img { max-width: 100%; }
 }
 .hero .script { font-size: clamp(1.3rem, min(5vw, 3.4svh), 2rem); color: var(--rose-deep); }
 .hero .eyebrow { margin: 0; color: var(--ink-soft); font-weight: 500; }
+/* Artifact style: names on one line, letterspaced caps serif. */
 .hero-names {
   font-weight: 500;
-  line-height: 1.04;
-  letter-spacing: 0.01em;
+  line-height: 1.1;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  display: flex; flex-wrap: wrap; justify-content: center;
+  align-items: baseline; gap: 0.35em;
 }
-.hero-name { display: block; font-size: clamp(2.2rem, 10vw, 4.6rem); font-size: clamp(2rem, min(10vw, 5.4svh), 4.2rem); }
+.hero-name { font-size: clamp(1.6rem, min(6.5vw, 5svh), 3.4rem); }
 .hero-names .amp {
-  display: block;
   font-family: var(--script);
-  font-size: clamp(1.4rem, 5vw, 2.4rem);
-  font-size: clamp(1.3rem, min(5vw, 3.5svh), 2.4rem);
+  text-transform: none;
+  font-size: clamp(1.3rem, min(5vw, 3.5svh), 2.2rem);
   color: var(--gold);
   line-height: 0.9;
-  margin: 0.08em 0;
 }
 .hero .ornament { margin: 0.2rem auto; }
 .hero-date {
@@ -372,7 +382,7 @@ img { max-width: 100%; }
 .scroll-cue {
   position: absolute; bottom: 1.15rem; right: 1.15rem;
   width: 26px; height: 44px; border: 1px solid rgba(194, 161, 92, 0.7);
-  border-radius: 999px; z-index: 2;
+  border-radius: 999px; z-index: 6;
 }
 .scroll-cue span {
   display: block; width: 4px; height: 9px; margin: 8px auto 0;
@@ -833,8 +843,7 @@ tr.declined, tr.hidden-wish { opacity: 0.55; }
   .hero .script { font-size: 1.3rem; }
   .hero-name { font-size: clamp(1.8rem, min(11vw, 8svh), 3rem); }
   .hero-names .amp { font-size: clamp(1.2rem, min(6vw, 5svh), 1.9rem); }
-  .hero-flower-circle { height: min(80svh, 98vw); width: min(80svh, 98vw); }
-  .hero-bg-figure { height: min(66svh, 100%); }
+  .hero-bg-figure { height: min(54svh, 100%); }
   .count-unit strong { font-size: clamp(1.4rem, min(7vw, 6.5svh), 2.2rem); }
   .hero-strip .btn-lux { min-height: 44px; padding-top: 0.65rem; padding-bottom: 0.65rem; }
   .scroll-cue { width: 22px; height: 36px; bottom: 0.8rem; }

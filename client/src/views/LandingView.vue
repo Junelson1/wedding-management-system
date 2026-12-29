@@ -17,10 +17,11 @@ import coupleIllustration from '../../hero-couple.jpg';
 import couplePhoto from '../../hero.png';
 // Stylish JQ monogram (client/JQ.jpg, uploaded to GitHub there).
 import monogramImage from '../../JQ.jpg';
-// Generated pastel flower-circle wreath, transparent PNG
-// (client/flower.png, uploaded to GitHub there) framing the
-// couple in the hero.
-import flowerCircle from '../../flower.png';
+// Exact artifact floral arch, transparent PNG
+// (client/flower arch.png, uploaded to GitHub there) spanning
+// the hero top/sides behind the names and couple, like the in-app
+// invitation. No big flower circle — the arch is the main flower.
+import flowerArch from '../../flower arch.png';
 
 const content = ref<PublicContent | null>(null);
 const settings = computed(() => content.value?.settings ?? null);
@@ -205,11 +206,9 @@ onMounted(() => {
         aria-hidden="true"
         tabindex="-1"
       ></video>
-      <div class="hero-veil" aria-hidden="true"></div>
-      <!-- Generated flower-circle wreath image framing the couple,
-           like the in-app invitation; multiply blend merges its
-           cream ground into the petals behind. -->
-      <img class="hero-flower-circle" :src="flowerCircle" alt="" aria-hidden="true" />
+      <!-- Artifact-style wide floral arch spanning the hero top/sides,
+           flowers framing from the top corners down both sides. -->
+      <img class="hero-flower-arch" :src="flowerArch" alt="" aria-hidden="true" />
       <!-- Real couple cutout (or admin hero photo) as the hero
            background itself, anchored bottom-centre, full length with
            heads clear of the names above. -->
@@ -218,6 +217,7 @@ onMounted(() => {
         :src="settings?.heroImageUrl || couplePhoto"
         :alt="settings?.heroImageUrl ? '' : t.coupleAlt"
       />
+      <div class="hero-veil" aria-hidden="true"></div>
       <svg class="floral floral-tl" viewBox="0 0 220 220" aria-hidden="true">
         <g fill="none" stroke="currentColor" stroke-width="1">
           <path d="M6 214 C10 130 40 60 110 22 C150 2 190 0 214 6" opacity=".55" />
@@ -253,8 +253,8 @@ onMounted(() => {
 
       <div class="hero-inner" v-reveal>
         <div class="monogram monogram-image"><img :src="monogramImage" alt="JQ" /></div>
-        <p class="script">{{ t.together }}</p>
-        <p class="eyebrow">{{ t.request }}</p>
+        <p class="eyebrow">{{ t.together }}</p>
+        <p class="script">{{ t.weddingOf }}</p>
         <h1 class="hero-names">
           <template v-for="(part, i) in nameParts" :key="i">
             <span v-if="i" class="amp" aria-hidden="true">&amp;</span>
