@@ -396,7 +396,7 @@ function logout() {
       </div>
       <input v-model="search" class="search" placeholder="Search name or contact…" @input="load" />
       <div class="table-wrap">
-        <table>
+        <table class="guests-table">
           <thead>
             <tr>
               <th>Guest</th><th>Contact</th><th>Attending</th><th>Party</th>
@@ -406,7 +406,7 @@ function logout() {
           <tbody>
             <tr v-for="r in rsvps" :key="r.id" :class="{ declined: !r.attending }">
               <td>{{ r.name }}<small v-if="r.notes">{{ r.notes }}</small></td>
-              <td>{{ r.contact }}</td>
+              <td>{{ r.contact || '—' }}</td>
               <td>{{ r.attending ? 'Yes' : 'No' }}</td>
               <td>{{ r.attending ? r.partySize : '—' }}</td>
               <td>{{ r.attending ? r.mealPreference : '—' }}</td>

@@ -517,7 +517,7 @@ describe('invites, check-in and health', () => {
     expect(list.body.every((i: Invite) => i.respondedAttending === null)).toBe(true);
   });
 
-  it('locks party size to the invitation and updates instead of duplicating', async () => {
+  it('locks name to the invitation, lets party size be chosen up to it, updates instead of duplicating', async () => {
     const created = await request(app).post('/api/admin/invites').set(auth())
       .send({ name: 'Aunt May', contact: '', partySize: 2 });
     const inviteToken = created.body.inviteToken as string;
@@ -527,19 +527,25 @@ describe('invites, check-in and health', () => {
     const lookup = await request(app).get(`/api/invite?token=${encodeURIComponent(inviteToken)}`);
     expect(lookup.status).toBe(200);
     expect(lookup.body).toEqual({ name: 'Aunt May', partySize: 2 });
+    // Edited name is ignored (DB invite name wins); party size above
+    // the invitation is clamped to it.
     const first = await request(app).post('/api/rsvps').send({
-      inviteToken, name: 'Aunt May', attending: true, partySize: 9,
+      inviteToken, name: 'Someone Else', attending: true, partySize: 9,
     });
     expect(first.status).toBe(201);
     expect(repo.rsvps).toHaveLength(1);
+    expect(repo.rsvps[0].name).toBe('Aunt May');
     expect(repo.rsvps[0].partySize).toBe(2);
     expect(repo.rsvps[0].inviteId).toBe(created.body.id);
     const table = await repo.createTable('Table 3', 10);
     await repo.assignGuest(repo.rsvps[0].id, table.id, 1);
+    // Party size is changeable below the invitation size (not fixed).
     const second = await request(app).post('/api/rsvps').send({
-      inviteToken, name: 'Aunt May', attending: true, partySize: 2,
+      inviteToken, name: 'Edited Again', attending: true, partySize: 1,
     });
     expect(repo.rsvps).toHaveLength(1);
+    expect(repo.rsvps[0].name).toBe('Aunt May');
+    expect(repo.rsvps[0].partySize).toBe(1);
     expect(second.body.tableName).toBe('Table 3');
     const list = await request(app).get('/api/admin/invites').set(auth());
     expect(list.body[0].respondedAttending).toBe(true);

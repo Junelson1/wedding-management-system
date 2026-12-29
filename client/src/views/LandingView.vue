@@ -112,10 +112,12 @@ const vReveal = {
 // only the invite id; the server verifies its signature and returns the
 // guest name and party size from the database, so editing the URL
 // cannot change who the invitation is for or how many seats it allows.
+// The name field is read-only for invited guests; party size can be
+// chosen from 1 up to the invitation size.
 // Legacy ?guest=&party= links are ignored (plain RSVP, cap 3).
 const wishForm = reactive({ name: '', message: '' });
 const invitedName = ref('');
-const lockedParty = ref<number | null>(null);
+const invitedPartyMax = ref<number | null>(null);
 async function applyInviteParams() {
   const token = new URLSearchParams(window.location.search).get('invite')?.trim();
   if (!token) return;
@@ -125,8 +127,9 @@ async function applyInviteParams() {
     invitedName.value = invite.name;
     form.name = invite.name;
     wishForm.name = invite.name;
-    lockedParty.value = Math.min(Math.max(invite.partySize, 1), 3);
-    form.partySize = lockedParty.value;
+    invitedPartyMax.value = Math.min(Math.max(invite.partySize, 1), 3);
+    // Default to the full invitation; the guest can choose fewer.
+    form.partySize = invitedPartyMax.value;
   } catch {
     // Tampered/unknown link: no greeting or lock, normal RSVP still works.
   }
@@ -548,14 +551,14 @@ onMounted(() => {
             <h2>RSVP</h2>
             <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
             <p v-if="invitedName" class="dear-guest">{{ t.dearGuest(invitedName) }}</p>
-            <p v-if="lockedParty" class="deadline">{{ t.partyLocked(lockedParty) }}</p>
+            <p v-if="invitedPartyMax" class="deadline">{{ t.partyLocked(invitedPartyMax) }}</p>
             <p v-if="settings?.rsvpDeadline" class="deadline">{{ t.deadline(settings.rsvpDeadline) }}</p>
             <p v-if="deadlinePassed" class="deadline">{{ t.deadlinePassed }}</p>
           </div>
 
           <div class="field">
             <label for="rsvp-name">{{ t.yourName }}</label>
-            <input id="rsvp-name" v-model="form.name" required maxlength="120" autocomplete="name" :placeholder="t.fullName" />
+            <input id="rsvp-name" v-model="form.name" required maxlength="120" autocomplete="name" :placeholder="t.fullName" :readonly="!!invitedName" :aria-readonly="!!invitedName" />
           </div>
           <div class="field">
             <label for="rsvp-contact">{{ t.contact }} <span class="optional">{{ t.optional }}</span></label>
@@ -584,12 +587,11 @@ onMounted(() => {
               <select
                 id="rsvp-party"
                 v-model.number="form.partySize"
-                :disabled="lockedParty !== null"
                 required
               >
                 <option :value="1">1</option>
-                <option v-if="(lockedParty ?? 3) >= 2" :value="2">2</option>
-                <option v-if="(lockedParty ?? 3) >= 3" :value="3">3</option>
+                <option v-if="(invitedPartyMax ?? 3) >= 2" :value="2">2</option>
+                <option v-if="(invitedPartyMax ?? 3) >= 3" :value="3">3</option>
               </select>
             </div>
             <div class="field">

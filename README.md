@@ -80,8 +80,10 @@ the new code; until it runs, the landing's content sections cannot load.
   guests cannot edit the link into someone else's invitation or a
   bigger party. The server verifies the token and loads the name/party
   from the database; the landing greets them by name, pre-fills the
-  RSVP, and locks party size to the invitation (maximum 3 total,
-  including the guest; enforced on the server too; re-submitting
+  RSVP with the name read-only (the server always stores the invite
+  name, whatever is submitted). Party size is changeable from 1 up to
+  the invitation size (maximum 3 total, including the guest; enforced
+  on the server too; re-submitting
   updates their reply instead of duplicating it, and the thank-you
   screen shows their table once seated). Old `?guest=&party=` links no
   longer personalize anything — they just open the normal RSVP.

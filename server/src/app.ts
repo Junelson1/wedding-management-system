@@ -81,9 +81,11 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
         res.status(400).json({ error: 'This invitation link is not recognised.' });
         return;
       }
-      value = { ...value, inviteId: invite.id };
-      // Personalized link: party size is locked to the invitation, and
-      // never above the global cap of 3 (validateRsvp already clamps).
+      // Personalized link: the name always comes from the invitation in
+      // the database, never from what the guest submits, so it cannot
+      // be edited into someone else. Party size is the guest's choice
+      // from 1 up to the invitation size (never above the cap of 3).
+      value = { ...value, inviteId: invite.id, name: invite.name };
       const inviteCap = Math.min(invite.partySize, 3);
       if (value.attending && value.partySize > inviteCap) {
         value = { ...value, partySize: inviteCap };
