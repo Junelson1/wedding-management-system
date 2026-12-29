@@ -15,8 +15,9 @@ import coupleIllustration from '../../hero-couple.jpg';
 // to GitHub there). This is the hero background figure unless an
 // admin hero photo is set.
 import couplePhoto from '../../hero.png';
-// Stylish JQ monogram (client/JQ.jpg, uploaded to GitHub there).
-import monogramImage from '../../JQ.jpg';
+// Stronger deep-gold JQ monogram, transparent PNG
+// (client/jq-logo.png, uploaded to GitHub there).
+import monogramImage from '../../jq-logo.png';
 // Exact artifact floral arch, transparent PNG
 // (client/flower arch.png, uploaded to GitHub there) spanning
 // the hero top/sides behind the names and couple, like the in-app
