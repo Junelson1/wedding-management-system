@@ -31,6 +31,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS rsvps_table_seat_unique
 
 CREATE INDEX IF NOT EXISTS rsvps_name_idx ON rsvps (lower(name));
 
+-- Personalized invitations (also migration-003.sql for existing databases).
+CREATE TABLE IF NOT EXISTS invites (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  contact TEXT NOT NULL DEFAULT '',
+  party_size INTEGER NOT NULL DEFAULT 1 CHECK (party_size BETWEEN 1 AND 20),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS invite_id INTEGER REFERENCES invites(id) ON DELETE SET NULL;
+ALTER TABLE rsvps ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS rsvps_invite_idx ON rsvps (invite_id);
+
 -- Content sections (gallery / rundown / story / FAQ / wishes).
 -- Also provided as migration-002.sql for databases created before these tables.
 CREATE TABLE IF NOT EXISTS gallery_items (

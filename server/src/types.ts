@@ -11,6 +11,7 @@ export interface Settings {
   giftInfo: string;
   heroImageUrl: string;
   rsvpDeadline: string;
+  parkingInfo: string;
   message: string;
 }
 
@@ -24,7 +25,27 @@ export interface Rsvp {
   notes: string;
   tableId: number | null;
   seatNumber: number | null;
+  inviteId: number | null;
+  checkedInAt: string | null;
   createdAt: string;
+}
+
+export interface Invite {
+  id: number;
+  name: string;
+  contact: string;
+  /** Maximum party size this invitation allows. */
+  partySize: number;
+  createdAt: string;
+  /** null = not replied yet; true/false = their RSVP answer. */
+  respondedAttending: boolean | null;
+  rsvpId: number | null;
+}
+
+export interface InviteInput {
+  name: string;
+  contact: string;
+  partySize: number;
 }
 
 export interface WeddingTable {
@@ -34,6 +55,7 @@ export interface WeddingTable {
 }
 
 export interface RsvpInput {
+  inviteId?: number | null;
   name: string;
   contact: string;
   attending: boolean;
@@ -99,6 +121,14 @@ export interface Repo {
   updateTable(id: number, name: string, capacity: number): Promise<WeddingTable | null>;
   deleteTable(id: number): Promise<boolean>;
   assignGuest(rsvpId: number, tableId: number | null, seatNumber: number | null): Promise<Rsvp | null>;
+  setCheckedIn(rsvpId: number, checkedIn: boolean): Promise<Rsvp | null>;
+  findRsvpByInvite(inviteId: number): Promise<Rsvp | null>;
+  listInvites(): Promise<Invite[]>;
+  getInvite(id: number): Promise<Invite | null>;
+  createInvite(input: InviteInput): Promise<Invite>;
+  updateInvite(id: number, input: InviteInput): Promise<Invite | null>;
+  deleteInvite(id: number): Promise<boolean>;
+  importInvites(inputs: InviteInput[]): Promise<Invite[]>;
   /** Exchange two guests' table/seat assignments atomically. */
   swapGuests(aId: number, bId: number): Promise<[Rsvp, Rsvp] | null>;
 
@@ -144,5 +174,6 @@ export const DEFAULT_SETTINGS: Settings = {
   giftInfo: '',
   heroImageUrl: '',
   rsvpDeadline: '',
+  parkingInfo: '',
   message: 'We would love to celebrate with you. Please let us know if you can make it.',
 };

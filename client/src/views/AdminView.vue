@@ -2,13 +2,13 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import {
-  api, MEAL_OPTIONS, setToken, type FaqItem, type GalleryItem, type Rsvp,
+  api, MEAL_OPTIONS, setToken, type FaqItem, type GalleryItem, type Invite, type Rsvp,
   type RundownItem, type Settings, type StoryEntry, type WeddingTable, type Wish,
 } from '../api';
 import RoundTable from '../components/RoundTable.vue';
 
 const router = useRouter();
-const tab = ref<'guests' | 'tables' | 'content' | 'wishes' | 'settings'>('guests');
+const tab = ref<'guests' | 'invites' | 'tables' | 'checkin' | 'content' | 'wishes' | 'settings'>('guests');
 const rsvps = ref<Rsvp[]>([]);
 const tables = ref<WeddingTable[]>([]);
 const settings = ref<Settings | null>(null);
@@ -22,6 +22,10 @@ const rundown = ref<RundownItem[]>([]);
 const story = ref<StoryEntry[]>([]);
 const faqs = ref<FaqItem[]>([]);
 const wishes = ref<Wish[]>([]);
+const invites = ref<Invite[]>([]);
+const newInvite = reactive({ name: '', contact: '', partySize: 1 });
+const importText = ref('');
+const checkinSearch = ref('');
 const newGallery = reactive({ imageUrl: '', caption: '', sortOrder: 0 });
 const newRundown = reactive({ timeLabel: '', title: '', description: '', sortOrder: 0 });
 const newStory = reactive({ dateLabel: '', title: '', description: '', imageUrl: '', sortOrder: 0 });
@@ -110,7 +114,7 @@ async function load() {
   error.value = '';
   try {
     [rsvps.value, tables.value, settings.value, gallery.value, rundown.value,
-      story.value, faqs.value, wishes.value] = await Promise.all([
+      story.value, faqs.value, wishes.value, invites.value] = await Promise.all([
       api.rsvps(search.value),
       api.tables(),
       api.settings(),
@@ -119,6 +123,7 @@ async function load() {
       api.story(),
       api.faqs(),
       api.wishes(),
+      api.invites(),
     ]);
   } catch (e) {
     if (e instanceof Error && e.message.includes('login')) {
@@ -228,6 +233,109 @@ const removeWish = (w: Wish) =>
 const saveSettings = () =>
   settings.value && run(() => api.saveSettings(settings.value!), 'Settings saved.');
 
+// --- Invites, WhatsApp sharing, reminders ---
+const notReplied = computed(() => invites.value.filter((i) => i.respondedAttending === null));
+const inviteLink = (i: Invite) =>
+  `${window.location.origin}/?guest=${encodeURIComponent(i.name)}&party=${i.partySize}&invite=${i.id}`;
+function inviteMessage(i: Invite, reminder = false) {
+  const s = settings.value;
+  const lines = reminder
+    ? [
+        `Hello ${i.name}, a gentle reminder to reply to our wedding invitation.`,
+        `Halo ${i.name}, pengingat ramah untuk mengonfirmasi kehadiran di pernikahan kami.`,
+      ]
+    : [
+        `Hello ${i.name}, you are warmly invited to the wedding of ${s?.coupleNames ?? ''}${s?.weddingDate ? ` on ${s.weddingDate}` : ''}${s?.venue ? ` at ${s.venue}` : ''}.`,
+        `Halo ${i.name}, dengan senang hati kami mengundang Anda ke pernikahan ${s?.coupleNames ?? ''}${s?.weddingDate ? ` pada ${s.weddingDate}` : ''}${s?.venue ? ` di ${s.venue}` : ''}.`,
+      ];
+  if (s?.rsvpDeadline) lines.push(`Kindly reply by ${s.rsvpDeadline} / Mohon konfirmasi sebelum ${s.rsvpDeadline}.`);
+  lines.push(inviteLink(i));
+  return lines.join('\n');
+}
+async function copyText(text: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    notice.value = `${label} copied — paste it into WhatsApp.`;
+    error.value = '';
+  } catch {
+    error.value = 'Copy failed — select and copy manually.';
+  }
+}
+const waLink = (i: Invite, reminder = false) => {
+  const digits = i.contact.replace(/[^\d]/g, '');
+  return digits.length >= 8
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(inviteMessage(i, reminder))}`
+    : '';
+};
+const addInvite = () => run(async () => {
+  await api.createInvite({ ...newInvite });
+  newInvite.name = ''; newInvite.contact = ''; newInvite.partySize = 1;
+}, 'Invite added.');
+const saveInvite = (i: Invite) => run(() => api.updateInvite(i), 'Invite saved.');
+const removeInvite = (i: Invite) =>
+  confirm(`Delete invitation for ${i.name}?`) && run(() => api.deleteInvite(i.id), 'Invite deleted.');
+
+// CSV import: Name,Contact,Party size (header optional, quotes supported).
+function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = []; let cell = ''; let quoted = false;
+  for (let k = 0; k < text.length; k++) {
+    const c = text[k];
+    if (quoted) {
+      if (c === '"' && text[k + 1] === '"') { cell += '"'; k++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[k + 1] === '\n') k++;
+      row.push(cell); cell = '';
+      if (row.some((v) => v.trim())) rows.push(row);
+      row = [];
+    } else cell += c;
+  }
+  row.push(cell);
+  if (row.some((v) => v.trim())) rows.push(row);
+  return rows;
+}
+async function importInvitesFrom(text: string) {
+  const rows = parseCsv(text)
+    .filter((r) => r[0]?.trim() && !/^name$/i.test(r[0].trim()))
+    .map((r) => ({
+      name: r[0].trim().slice(0, 120),
+      contact: (r[1] ?? '').trim().slice(0, 160),
+      partySize: Math.min(20, Math.max(1, Number(r[2]) || 1)),
+    }));
+  if (!rows.length) { error.value = 'No invite rows found. Use: Name,Contact,Party size'; return; }
+  await run(() => api.importInvites(rows), `Imported ${rows.length} invite(s).`);
+  if (!error.value) importText.value = '';
+}
+async function onImportFile(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (file) await importInvitesFrom(await file.text());
+}
+
+// --- Meal / allergy summary for the caterer ---
+const mealSummary = computed(() =>
+  MEAL_OPTIONS.map((meal) => {
+    const parties = attending.value.filter((r) => r.mealPreference === meal);
+    return { meal, parties: parties.length, guests: parties.reduce((sum, r) => sum + r.partySize, 0) };
+  }),
+);
+const notedGuests = computed(() => attending.value.filter((r) => r.notes.trim()));
+
+// --- Check-in ---
+const checkinList = computed(() => {
+  const q = checkinSearch.value.trim().toLowerCase();
+  return attending.value.filter((r) => !q || `${r.name} ${r.contact}`.toLowerCase().includes(q));
+});
+const arrivedCount = computed(() => attending.value.filter((r) => r.checkedInAt).length);
+const toggleCheckin = (r: Rsvp) =>
+  run(() => api.checkin(r.id, !r.checkedInAt),
+    r.checkedInAt ? `${r.name} marked not arrived.` : `${r.name} checked in — ${tableName(r.tableId)}.`);
+
+const printChart = () => window.print();
+
 function logout() {
   setToken(null);
   router.push('/');
@@ -240,6 +348,7 @@ function logout() {
       <h1>Wedding admin</h1>
       <div>
         <button class="ghost" @click="api.exportCsv()">Export CSV</button>
+        <button class="ghost" @click="printChart">Print seating chart</button>
         <button class="ghost" @click="logout">Log out</button>
       </div>
     </header>
@@ -253,7 +362,9 @@ function logout() {
 
     <nav class="tabs">
       <button :class="{ active: tab === 'guests' }" @click="tab = 'guests'">Guests & seats</button>
+      <button :class="{ active: tab === 'invites' }" @click="tab = 'invites'">Invites ({{ notReplied.length }} waiting)</button>
       <button :class="{ active: tab === 'tables' }" @click="tab = 'tables'">Tables</button>
+      <button :class="{ active: tab === 'checkin' }" @click="tab = 'checkin'">Check-in ({{ arrivedCount }}/{{ attending.length }})</button>
       <button :class="{ active: tab === 'content' }" @click="tab = 'content'">Gallery, rundown & more</button>
       <button :class="{ active: tab === 'wishes' }" @click="tab = 'wishes'">Wishes ({{ wishes.length }})</button>
       <button :class="{ active: tab === 'settings' }" @click="tab = 'settings'">Settings</button>
@@ -263,6 +374,24 @@ function logout() {
     <p v-if="notice" class="notice">{{ notice }}</p>
 
     <section v-if="tab === 'guests'">
+      <div class="summary-grid">
+        <div class="card">
+          <h2>Meal summary</h2>
+          <ul>
+            <li v-for="m in mealSummary" :key="m.meal">
+              {{ m.meal }}: <strong>{{ m.guests }}</strong> guest(s) in {{ m.parties }} party(ies)
+            </li>
+          </ul>
+          <p class="muted">Counts every seat in each party; tell the caterer the guest numbers.</p>
+        </div>
+        <div class="card">
+          <h2>Allergies & notes ({{ notedGuests.length }})</h2>
+          <ul v-if="notedGuests.length">
+            <li v-for="r in notedGuests" :key="r.id"><strong>{{ r.name }}</strong> — {{ r.notes }}</li>
+          </ul>
+          <p v-else class="muted">No notes yet.</p>
+        </div>
+      </div>
       <input v-model="search" class="search" placeholder="Search name or contact…" @input="load" />
       <div class="table-wrap">
         <table>
@@ -336,6 +465,87 @@ function logout() {
           <button type="button" class="ghost" @click="editing = null">Cancel</button>
         </div>
       </form>
+    </section>
+
+    <section v-else-if="tab === 'invites'">
+      <form class="row card" @submit.prevent="addInvite">
+        <label>Guest name <input v-model="newInvite.name" required placeholder="Aunt May" /></label>
+        <label>WhatsApp / contact <input v-model="newInvite.contact" placeholder="+62…" /></label>
+        <label>Party size <input v-model.number="newInvite.partySize" type="number" min="1" max="20" required /></label>
+        <button type="submit">Add invite</button>
+      </form>
+
+      <div class="card">
+        <h2>Import guests (CSV)</h2>
+        <p class="muted">One guest per line: <code>Name,Contact,Party size</code> — header row optional. Export from Excel/Sheets as CSV, or paste below.</p>
+        <label>CSV file <input type="file" accept=".csv,text/csv" @change="onImportFile" /></label>
+        <label>Or paste CSV <textarea v-model="importText" rows="4" placeholder="Aunt May,+628123456,2&#10;Uncle Ben,,1" /></label>
+        <button :disabled="!importText.trim()" @click="importInvitesFrom(importText)">Import pasted CSV</button>
+      </div>
+
+      <div class="card">
+        <h2>Not replied yet ({{ notReplied.length }})</h2>
+        <p v-if="notReplied.length === 0" class="muted">Everyone invited has replied.</p>
+        <div v-for="i in notReplied" :key="i.id" class="row">
+          <strong>{{ i.name }}</strong><span class="muted">party of {{ i.partySize }}</span>
+          <button class="ghost" @click="copyText(inviteMessage(i, true), 'Reminder')">Copy reminder</button>
+          <a v-if="waLink(i, true)" class="ghost" :href="waLink(i, true)" target="_blank" rel="noopener">WhatsApp reminder</a>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Guest</th><th>Contact</th><th>Party</th><th>Status</th><th>Share</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="i in invites" :key="i.id">
+              <td><input v-model="i.name" aria-label="Guest name" /></td>
+              <td><input v-model="i.contact" aria-label="Contact" /></td>
+              <td><input v-model.number="i.partySize" type="number" min="1" max="20" class="seat" aria-label="Party size" /></td>
+              <td>
+                <span v-if="i.respondedAttending === null" class="invite-status waiting">Waiting</span>
+                <span v-else-if="i.respondedAttending" class="invite-status yes">Attending</span>
+                <span v-else class="invite-status no">Declined</span>
+              </td>
+              <td class="actions">
+                <button class="ghost" @click="copyText(inviteLink(i), 'Invite link')">Copy link</button>
+                <button class="ghost" @click="copyText(inviteMessage(i), 'WhatsApp message')">Copy WhatsApp text</button>
+                <a v-if="waLink(i)" class="ghost" :href="waLink(i)" target="_blank" rel="noopener">Send via WhatsApp</a>
+              </td>
+              <td class="actions">
+                <button class="ghost" @click="saveInvite(i)">Save</button>
+                <button class="ghost danger" @click="removeInvite(i)">Delete</button>
+              </td>
+            </tr>
+            <tr v-if="invites.length === 0"><td colspan="6">No invites yet — add or import your guest list.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section v-else-if="tab === 'checkin'">
+      <div class="card">
+        <h2>Check-in — {{ arrivedCount }} of {{ attending.length }} parties arrived</h2>
+        <input v-model="checkinSearch" class="search" placeholder="Search guest name…" />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Guest</th><th>Party</th><th>Table</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            <tr v-for="r in checkinList" :key="r.id" class="checkin-row">
+              <td>{{ r.name }}<small v-if="r.notes">{{ r.notes }}</small></td>
+              <td>{{ r.partySize }}</td>
+              <td>{{ tableName(r.tableId) }}<span v-if="r.seatNumber"> · seat {{ r.seatNumber }}</span></td>
+              <td><span v-if="r.checkedInAt" class="arrived">Arrived</span><span v-else class="muted">Not yet</span></td>
+              <td class="actions">
+                <button :class="{ ghost: !!r.checkedInAt }" :disabled="busy" @click="toggleCheckin(r)">
+                  {{ r.checkedInAt ? 'Undo' : 'Mark arrived' }}
+                </button>
+              </td>
+            </tr>
+            <tr v-if="checkinList.length === 0"><td colspan="5">No attending guests match.</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
 
     <section v-else-if="tab === 'tables'">
@@ -546,12 +756,33 @@ function logout() {
         <label>Venue <input v-model="settings.venue" placeholder="Venue name, city" /></label>
         <label>Venue address <input v-model="settings.venueAddress" placeholder="Street, district, city" /></label>
         <label>Maps link <input v-model="settings.mapsUrl" placeholder="https://maps.google.com/…" /></label>
+        <label>Parking info <textarea v-model="settings.parkingInfo" rows="2" placeholder="Basement parking at the venue, free for guests…" /></label>
         <label>Dress code <input v-model="settings.dressCode" placeholder="Pastel formal — please avoid white" /></label>
         <label>Gift / angpao info <textarea v-model="settings.giftInfo" rows="4" placeholder="Your presence is the greatest gift. If you wish to give an angpao, …" /></label>
         <label>RSVP deadline <input v-model="settings.rsvpDeadline" placeholder="1 May 2027" /></label>
         <label>Message <textarea v-model="settings.message" rows="3" /></label>
         <button type="submit">Save settings</button>
       </form>
+    </section>
+
+    <section class="print-chart" aria-hidden="true">
+      <h1>{{ settings?.coupleNames }} — seating chart</h1>
+      <p>{{ settings?.weddingDate }}<span v-if="settings?.venue"> · {{ settings.venue }}</span></p>
+      <div class="print-tables">
+        <article v-for="t in tables" :key="t.id">
+          <h2>{{ t.name }} ({{ t.occupied }}/{{ t.capacity }})</h2>
+          <ul v-if="t.guests.length">
+            <li v-for="g in t.guests" :key="g.id">
+              {{ g.name }} — party of {{ g.partySize }}<span v-if="g.seatNumber">, seat {{ g.seatNumber }}</span>
+            </li>
+          </ul>
+          <p v-else>—</p>
+        </article>
+      </div>
+      <article v-if="unassigned.length" style="margin-top:1.2rem">
+        <h2>Unassigned</h2>
+        <ul><li v-for="g in unassigned" :key="g.id">{{ g.name }} — party of {{ g.partySize }}</li></ul>
+      </article>
     </section>
   </main>
 </template>

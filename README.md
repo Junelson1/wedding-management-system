@@ -69,3 +69,44 @@ existing RSVPs, tables or settings. New settings (countdown, Maps link, dress
 code, gift info, hero image) need no migration — they default to empty until
 saved in Admin → Settings. Run the migration before or right after deploying
 the new code; until it runs, the landing's content sections cannot load.
+
+## Best-RSVP upgrade (invites, check-in, sharing)
+
+- **Personalized invite links**: Admin → Invites. Add guests one by one or
+  import a CSV (`Name,Contact,Party size`, header optional; file or paste).
+  Each invite gets a link like `/?guest=Aunt%20May&party=2&invite=3` — the
+  landing greets them by name, pre-fills the RSVP, and locks party size to
+  the invitation (enforced on the server too; re-submitting updates their
+  reply instead of duplicating it, and the thank-you screen shows their
+  table once seated).
+- **WhatsApp sharing**: per invite, copy the link, copy a ready bilingual
+  (EN/ID) WhatsApp message, or open WhatsApp directly when the contact is a
+  phone number. The Invites tab lists who has **not replied yet** with
+  one-tap reminder text / WhatsApp reminder.
+- **Guest extras**: Add to Calendar (Google Calendar link + downloadable
+  `.ics`), Get Directions (Google Maps; uses the Maps link if set, else the
+  venue/address), parking info (Admin → Settings), a music toggle (soft
+  instrumental generated in the browser with WebAudio — no audio file), and
+  gentle RSVP-deadline copy (still accepts replies after the date).
+- **Admin extras**: meal summary + allergies/notes list for the caterer
+  (Guests tab), printable seating chart (Print seating chart button, print
+  CSS), and a **Check-in** tab for the day — search, mark arrived/undo,
+  table shown. CSV export includes checked-in status.
+- **Keep-alive**: `GET /health` returns `{"ok":true}`. Render's free tier
+  sleeps after idle (~1 minute wake), so point a free uptime pinger (e.g.
+  UptimeRobot, 5-minute interval) at `https://<your-site>/health` to keep
+  guests from waiting. Note free-tier hours are limited; pinging 24/7 uses
+  them up faster — consider pinging only in the weeks around the wedding, or
+  upgrade the Render service for the event period.
+- **Compressed images**: lighter copies of the heavy hero assets are in
+  `client/compressed/` (`flower arch.png` 2.9 MB → 0.41 MB, `hero.png`
+  0.81 MB → 0.57 MB, `jq-logo.png` 1.49 MB → 0.07 MB). To use them, upload
+  each over the same filename in `client/` on GitHub — no code change.
+
+### Updating: run migration-003
+
+Existing databases need **`server/db/migration-003.sql`** once in Neon's SQL
+Editor (invites table, `rsvps.invite_id`, `rsvps.checked_in_at`). It is
+idempotent (`IF NOT EXISTS`) and does not touch existing data. Run it before
+or right after deploying this code; until it runs, invites/check-in cannot
+load. The new `parkingInfo` setting needs no migration.

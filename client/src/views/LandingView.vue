@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { api, MEAL_OPTIONS, type PublicContent } from '../api';
 import { lang, mealLabel, setLang, t } from '../i18n';
+import { startMusic, stopMusic } from '../music';
 // Falling-petals hero assets live at client/petals.mp4 + client/petals.jpg
 // (uploaded to GitHub there); import them so Vite emits hashed files.
 import petalsVideo from '../../petals.mp4';
@@ -30,6 +31,7 @@ const done = ref(false);
 const error = ref('');
 const submitting = ref(false);
 const form = reactive({
+  inviteId: null as number | null,
   name: '',
   contact: '',
   attending: true,
@@ -106,6 +108,95 @@ const vReveal = {
   },
 };
 
+// Personalized invite link: ?guest=Name&party=N&invite=ID pre-fills the
+// name and locks the party size to the invitation.
+const wishForm = reactive({ name: '', message: '' });
+const invitedName = ref('');
+const lockedParty = ref<number | null>(null);
+function applyInviteParams() {
+  const q = new URLSearchParams(window.location.search);
+  const guest = q.get('guest')?.trim().slice(0, 120);
+  const party = Number(q.get('party'));
+  const invite = Number(q.get('invite'));
+  if (guest) {
+    invitedName.value = guest;
+    form.name = guest;
+    wishForm.name = guest;
+  }
+  if (Number.isInteger(party) && party >= 1 && party <= 20) {
+    lockedParty.value = party;
+    form.partySize = party;
+  }
+  if (Number.isInteger(invite) && invite > 0) form.inviteId = invite;
+}
+
+const musicPlaying = ref(false);
+function toggleMusic() {
+  if (musicPlaying.value) {
+    stopMusic();
+    musicPlaying.value = false;
+  } else {
+    musicPlaying.value = startMusic();
+  }
+}
+onUnmounted(stopMusic);
+
+const deadlinePassed = computed(() => {
+  const raw = settings.value?.rsvpDeadline;
+  if (!raw) return false;
+  const parsed = new Date(raw.replace(/^[A-Za-z]+,\s*/, ''));
+  return Number.isFinite(parsed.getTime()) && parsed.getTime() < Date.now() - 86_400_000;
+});
+
+const directionsUrl = computed(() => {
+  if (settings.value?.mapsUrl) return settings.value.mapsUrl;
+  const dest = [settings.value?.venue, settings.value?.venueAddress].filter(Boolean).join(', ');
+  return dest
+    ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}`
+    : '';
+});
+
+const calendarEvent = computed(() => {
+  const target = countdownTarget.value;
+  if (!Number.isFinite(target)) return null;
+  const start = new Date(target);
+  const end = new Date(target + 4 * 3_600_000);
+  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const title = `${settings.value?.coupleNames ?? ''} — ${t.value.wedding}`;
+  const location = [settings.value?.venue, settings.value?.venueAddress].filter(Boolean).join(', ');
+  return { start, end, fmt, title, location };
+});
+const googleCalendarUrl = computed(() => {
+  const ev = calendarEvent.value;
+  if (!ev) return '';
+  const q = new URLSearchParams({
+    action: 'TEMPLATE', text: ev.title,
+    dates: `${ev.fmt(ev.start)}/${ev.fmt(ev.end)}`, location: ev.location,
+  });
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+});
+function downloadIcs() {
+  const ev = calendarEvent.value;
+  if (!ev) return;
+  const esc = (v: string) => v.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+  const ics = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Wedding//RSVP//EN', 'BEGIN:VEVENT',
+    `UID:wedding-${ev.start.getTime()}@rsvp`, `DTSTAMP:${ev.fmt(new Date())}`,
+    `DTSTART:${ev.fmt(ev.start)}`, `DTEND:${ev.fmt(ev.end)}`,
+    `SUMMARY:${esc(ev.title)}`, `LOCATION:${esc(ev.location)}`,
+    'END:VEVENT', 'END:VCALENDAR',
+  ].join('\r\n');
+  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'wedding.ics';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+const thanksTable = ref<string | null>(null);
+const thanksSeat = ref<number | null>(null);
+
 async function load() {
   try {
     content.value = await api.content();
@@ -120,6 +211,7 @@ function onKeydown(e: KeyboardEvent) {
 }
 
 onMounted(() => {
+  applyInviteParams();
   load();
   timer = setInterval(() => { now.value = Date.now(); }, 1000);
   window.addEventListener('keydown', onKeydown);
@@ -133,7 +225,9 @@ async function submit() {
   error.value = '';
   submitting.value = true;
   try {
-    await api.submitRsvp({ ...form });
+    const result = await api.submitRsvp({ ...form });
+    thanksTable.value = result.tableName;
+    thanksSeat.value = result.seatNumber;
     done.value = true;
     load(); // refresh wishes wall if a wish was sent with the RSVP
   } catch (e) {
@@ -143,7 +237,6 @@ async function submit() {
   }
 }
 
-const wishForm = reactive({ name: '', message: '' });
 const wishDone = ref(false);
 const wishError = ref('');
 async function submitWish() {
@@ -271,6 +364,7 @@ onMounted(() => {
     <!-- Date details strip below the hero so nothing covers the couple -->
     <section class="hero-strip" aria-label="Wedding date and countdown">
       <div class="hero-strip-inner" v-reveal>
+        <p v-if="invitedName" class="dear-guest">{{ t.dearGuest(invitedName) }}</p>
         <p v-if="settings?.venue" class="hero-venue">{{ settings.venue }}</p>
         <p v-if="settings?.message" class="hero-message">{{ settings.message }}</p>
         <div v-if="countdown" class="countdown" :aria-label="t.countdownAria">
@@ -280,7 +374,13 @@ onMounted(() => {
           </div>
         </div>
         <a class="btn-lux" href="#rsvp">{{ t.replyButton }}</a>
+        <div v-if="calendarEvent" class="calendar-row">
+          <span class="eyebrow">{{ t.addToCalendar }}</span>
+          <a class="btn-outline small" :href="googleCalendarUrl" target="_blank" rel="noopener">{{ t.googleCalendar }}</a>
+          <button type="button" class="btn-outline small" @click="downloadIcs">{{ t.downloadIcs }}</button>
+        </div>
         <p v-if="settings?.rsvpDeadline" class="deadline">{{ t.deadline(settings.rsvpDeadline) }}</p>
+        <p v-if="deadlinePassed" class="deadline">{{ t.deadlinePassed }}</p>
       </div>
     </section>
 
@@ -372,9 +472,19 @@ onMounted(() => {
         <figure v-if="!settings?.venue && !settings?.venueAddress" class="venue-figures">
           <img :src="coupleIllustration" :alt="t.illustrationAlt" loading="lazy" />
         </figure>
-        <a v-if="settings?.mapsUrl" class="btn-outline" :href="settings.mapsUrl" target="_blank" rel="noopener">
-          {{ t.viewOnMaps }}
-        </a>
+        <div class="calendar-row">
+          <a v-if="settings?.mapsUrl" class="btn-outline" :href="settings.mapsUrl" target="_blank" rel="noopener">
+            {{ t.viewOnMaps }}
+          </a>
+          <a v-if="directionsUrl" class="btn-outline" :href="directionsUrl" target="_blank" rel="noopener">
+            {{ t.directions }}
+          </a>
+        </div>
+        <template v-if="settings?.parkingInfo">
+          <div class="ornament small" aria-hidden="true"><span></span><i></i><span></span></div>
+          <p class="eyebrow">{{ t.parking }}</p>
+          <p class="dress-code pre-line">{{ settings.parkingInfo }}</p>
+        </template>
         <template v-if="settings?.dressCode">
           <div class="ornament small" aria-hidden="true"><span></span><i></i><span></span></div>
           <p class="eyebrow">{{ t.dressCode }}</p>
@@ -415,13 +525,20 @@ onMounted(() => {
           <h2>{{ t.thanksHeading(form.name) }}</h2>
           <p v-if="form.attending">{{ t.thanksAttending }}</p>
           <p v-else>{{ t.thanksDeclined }}</p>
+          <p v-if="form.attending && thanksTable" class="thanks-table">
+            {{ t.yourTable(thanksTable) }}<span v-if="thanksSeat"> · {{ t.yourSeat(thanksSeat) }}</span>
+          </p>
+          <p v-else-if="form.attending" class="muted">{{ t.tableLater }}</p>
         </div>
         <form v-else @submit.prevent="submit">
           <div class="section-head">
             <p class="script">{{ t.rsvpScript }}</p>
             <h2>RSVP</h2>
             <div class="ornament" aria-hidden="true"><span></span><i></i><span></span></div>
+            <p v-if="invitedName" class="dear-guest">{{ t.dearGuest(invitedName) }}</p>
+            <p v-if="lockedParty" class="deadline">{{ t.partyLocked(lockedParty) }}</p>
             <p v-if="settings?.rsvpDeadline" class="deadline">{{ t.deadline(settings.rsvpDeadline) }}</p>
+            <p v-if="deadlinePassed" class="deadline">{{ t.deadlinePassed }}</p>
           </div>
 
           <div class="field">
@@ -452,7 +569,15 @@ onMounted(() => {
           <div v-if="form.attending" class="field-row">
             <div class="field">
               <label for="rsvp-party">{{ t.partySize }}</label>
-              <input id="rsvp-party" v-model.number="form.partySize" type="number" min="1" max="20" required />
+              <input
+                id="rsvp-party"
+                v-model.number="form.partySize"
+                type="number"
+                min="1"
+                :max="lockedParty ?? 20"
+                :readonly="lockedParty !== null"
+                required
+              />
             </div>
             <div class="field">
               <label for="rsvp-meal">{{ t.mealPreference }}</label>
@@ -514,6 +639,17 @@ onMounted(() => {
       <p class="footer-names">{{ settings?.coupleNames || t.ourWedding }}</p>
       <p v-if="settings?.weddingDate" class="footer-date">{{ settings.weddingDate }}</p>
     </footer>
+
+    <button
+      type="button"
+      class="music-toggle"
+      :class="{ playing: musicPlaying }"
+      :aria-pressed="musicPlaying"
+      :aria-label="musicPlaying ? t.musicOff : t.musicOn"
+      @click="toggleMusic"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.5" cy="18" r="2.5" fill="currentColor"/><circle cx="16.5" cy="15" r="2.5" fill="currentColor"/><line v-if="!musicPlaying" x1="4" y1="4" x2="20" y2="20" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
 
     <div v-if="lightbox" class="lightbox" role="dialog" aria-modal="true" :aria-label="t.photo" @click="lightbox = null">
       <button type="button" class="lightbox-close" :aria-label="t.closePhoto" @click="lightbox = null">×</button>

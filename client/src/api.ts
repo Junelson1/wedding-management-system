@@ -9,6 +9,7 @@ export interface Settings {
   giftInfo: string;
   heroImageUrl: string;
   rsvpDeadline: string;
+  parkingInfo: string;
   message: string;
 }
 
@@ -37,7 +38,19 @@ export interface Rsvp {
   notes: string;
   tableId: number | null;
   seatNumber: number | null;
+  inviteId: number | null;
+  checkedInAt: string | null;
   createdAt: string;
+}
+
+export interface Invite {
+  id: number;
+  name: string;
+  contact: string;
+  partySize: number;
+  createdAt: string;
+  respondedAttending: boolean | null;
+  rsvpId: number | null;
 }
 
 export interface WeddingTable {
@@ -70,7 +83,7 @@ export const api = {
   submitWish: (name: string, message: string) =>
     request<Wish>('/api/wishes', { method: 'POST', body: JSON.stringify({ name, message }) }),
   submitRsvp: (body: unknown) =>
-    request<{ id: number; attending: boolean }>('/api/rsvps', { method: 'POST', body: JSON.stringify(body) }),
+    request<{ id: number; attending: boolean; tableName: string | null; seatNumber: number | null }>('/api/rsvps', { method: 'POST', body: JSON.stringify(body) }),
   login: (password: string) =>
     request<{ token: string }>('/api/admin/login', { method: 'POST', body: JSON.stringify({ password }) }),
   settings: () => request<Settings>('/api/admin/settings'),
@@ -81,6 +94,16 @@ export const api = {
   updateRsvp: (id: number, body: unknown) =>
     request<Rsvp>(`/api/admin/rsvps/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   deleteRsvp: (id: number) => request<void>(`/api/admin/rsvps/${id}`, { method: 'DELETE' }),
+  checkin: (id: number, checkedIn: boolean) =>
+    request<Rsvp>(`/api/admin/rsvps/${id}/checkin`, { method: 'POST', body: JSON.stringify({ checkedIn }) }),
+  invites: () => request<Invite[]>('/api/admin/invites'),
+  createInvite: (body: { name: string; contact: string; partySize: number }) =>
+    request<Invite>('/api/admin/invites', { method: 'POST', body: JSON.stringify(body) }),
+  updateInvite: (item: Invite) =>
+    request<Invite>(`/api/admin/invites/${item.id}`, { method: 'PUT', body: JSON.stringify(item) }),
+  deleteInvite: (id: number) => request<void>(`/api/admin/invites/${id}`, { method: 'DELETE' }),
+  importInvites: (rows: { name: string; contact: string; partySize: number }[]) =>
+    request<{ imported: number }>('/api/admin/invites/import', { method: 'POST', body: JSON.stringify({ rows }) }),
   assign: (id: number, tableId: number | null, seatNumber: number | null) =>
     request<Rsvp>(`/api/admin/rsvps/${id}/assign`, {
       method: 'POST',

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import type { Repo, Settings } from './types.js';
 import {
   checkAssignment, checkSwap, tableOccupancy, toCsv, validateFaq, validateGallery,
-  validateRsvp, validateRundown, validateStory, validateWish,
+  validateInvite, validateRsvp, validateRundown, validateStory, validateWish,
 } from './validate.js';
 
 export interface AppOptions {
@@ -32,6 +32,9 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
     }
   };
 
+  // Keep-alive / uptime ping (Render free tier sleeps when idle).
+  app.get('/health', (_req, res) => { res.json({ ok: true }); });
+
   // ---- Public ----
   app.get('/api/config', wrap(async (_req, res) => {
     res.json(await repo.getSettings());
@@ -43,13 +46,33 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
       res.status(400).json({ error: result.error });
       return;
     }
-    const rsvp = await repo.createRsvp(result.value);
+    let value = result.value;
+    let existing = null;
+    if (value.inviteId) {
+      const invite = await repo.getInvite(value.inviteId);
+      if (!invite) {
+        res.status(400).json({ error: 'This invitation link is not recognised.' });
+        return;
+      }
+      // Personalized link: party size is locked to the invitation.
+      if (value.attending && value.partySize > invite.partySize) {
+        value = { ...value, partySize: invite.partySize };
+      }
+      existing = await repo.findRsvpByInvite(invite.id);
+    }
+    const rsvp = existing
+      ? (await repo.updateRsvp(existing.id, value)) ?? existing
+      : await repo.createRsvp(value);
     // Optional wish sent together with the RSVP goes on the wishes wall.
     const wish = (req.body as { wish?: unknown })?.wish;
     if (typeof wish === 'string' && wish.trim()) {
-      await repo.createWish(result.value.name, wish.trim().slice(0, 500));
+      await repo.createWish(value.name, wish.trim().slice(0, 500));
     }
-    res.status(201).json({ id: rsvp.id, attending: rsvp.attending });
+    const table = rsvp.tableId ? await repo.getTable(rsvp.tableId) : null;
+    res.status(201).json({
+      id: rsvp.id, attending: rsvp.attending,
+      tableName: table?.name ?? null, seatNumber: rsvp.seatNumber,
+    });
   }));
 
   // Everything the public landing renders, in one call.
@@ -102,6 +125,7 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
       giftInfo: clean(b.giftInfo, 2000),
       heroImageUrl: clean(b.heroImageUrl, 1000),
       rsvpDeadline: clean(b.rsvpDeadline, 40),
+      parkingInfo: clean(b.parkingInfo, 1000),
       message: clean(b.message, 1000),
     };
     res.json(await repo.updateSettings(settings));
@@ -174,6 +198,48 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
     }
     const swapped = await repo.swapGuests(a.id, b.id);
     res.json(swapped ? { a: swapped[0], b: swapped[1] } : { error: 'RSVP not found.' });
+  }));
+
+  app.post('/api/admin/rsvps/:id/checkin', wrap(async (req, res) => {
+    const checkedIn = (req.body as { checkedIn?: unknown })?.checkedIn !== false;
+    const updated = await repo.setCheckedIn(Number(req.params.id), checkedIn);
+    if (!updated) { res.status(404).json({ error: 'RSVP not found.' }); return; }
+    res.json(updated);
+  }));
+
+  // ---- Admin invites (personalized links / not-replied list) ----
+  app.get('/api/admin/invites', wrap(async (_req, res) => {
+    res.json(await repo.listInvites());
+  }));
+  app.post('/api/admin/invites/import', wrap(async (req, res) => {
+    const rows = (req.body as { rows?: unknown })?.rows;
+    if (!Array.isArray(rows) || rows.length === 0 || rows.length > 500) {
+      res.status(400).json({ error: 'Send between 1 and 500 invite rows.' });
+      return;
+    }
+    const inputs = [];
+    for (const row of rows) {
+      const r = validateInvite(row);
+      if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+      inputs.push(r.value);
+    }
+    res.status(201).json({ imported: (await repo.importInvites(inputs)).length });
+  }));
+  app.post('/api/admin/invites', wrap(async (req, res) => {
+    const r = validateInvite(req.body);
+    if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+    res.status(201).json(await repo.createInvite(r.value));
+  }));
+  app.put('/api/admin/invites/:id', wrap(async (req, res) => {
+    const r = validateInvite(req.body);
+    if (!r.ok) { res.status(400).json({ error: r.error }); return; }
+    const updated = await repo.updateInvite(Number(req.params.id), r.value);
+    if (!updated) { res.status(404).json({ error: 'Invite not found.' }); return; }
+    res.json(updated);
+  }));
+  app.delete('/api/admin/invites/:id', wrap(async (req, res) => {
+    const ok = await repo.deleteInvite(Number(req.params.id));
+    res.status(ok ? 204 : 404).end();
   }));
 
   // ---- Admin tables ----

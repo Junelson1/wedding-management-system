@@ -1,6 +1,7 @@
 import type pg from 'pg';
 import {
   DEFAULT_SETTINGS, type FaqInput, type FaqItem, type GalleryInput, type GalleryItem,
+  type Invite, type InviteInput,
   type Repo, type Rsvp, type RsvpInput, type RundownInput, type RundownItem,
   type Settings, type StoryEntry, type StoryInput, type WeddingTable, type Wish,
 } from './types.js';
@@ -18,7 +19,19 @@ function toRsvp(r: Row): Rsvp {
     notes: String(r.notes ?? ''),
     tableId: r.table_id === null ? null : Number(r.table_id),
     seatNumber: r.seat_number === null ? null : Number(r.seat_number),
+    inviteId: r.invite_id === null || r.invite_id === undefined ? null : Number(r.invite_id),
+    checkedInAt: r.checked_in_at ? new Date(r.checked_in_at as string).toISOString() : null,
     createdAt: new Date(r.created_at as string).toISOString(),
+  };
+}
+
+function toInvite(r: Row): Invite {
+  return {
+    id: Number(r.id), name: String(r.name), contact: String(r.contact ?? ''),
+    partySize: Number(r.party_size),
+    createdAt: new Date(r.created_at as string).toISOString(),
+    respondedAttending: r.rsvp_attending === null || r.rsvp_attending === undefined ? null : Boolean(r.rsvp_attending),
+    rsvpId: r.rsvp_id === null || r.rsvp_id === undefined ? null : Number(r.rsvp_id),
   };
 }
 
@@ -67,9 +80,9 @@ export class PgRepo implements Repo {
 
   async createRsvp(input: RsvpInput): Promise<Rsvp> {
     const { rows } = await this.pool.query(
-      `INSERT INTO rsvps (name, contact, attending, party_size, meal_preference, notes)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [input.name, input.contact, input.attending, input.partySize, input.mealPreference, input.notes],
+      `INSERT INTO rsvps (name, contact, attending, party_size, meal_preference, notes, invite_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [input.name, input.contact, input.attending, input.partySize, input.mealPreference, input.notes, input.inviteId ?? null],
     );
     return toRsvp(rows[0]);
   }
@@ -145,6 +158,68 @@ export class PgRepo implements Repo {
       [rsvpId, tableId, tableId === null ? null : seatNumber],
     );
     return rows[0] ? toRsvp(rows[0]) : null;
+  }
+
+  async setCheckedIn(rsvpId: number, checkedIn: boolean): Promise<Rsvp | null> {
+    const { rows } = await this.pool.query(
+      'UPDATE rsvps SET checked_in_at = CASE WHEN $2 THEN now() ELSE NULL END, updated_at=now() WHERE id=$1 RETURNING *',
+      [rsvpId, checkedIn],
+    );
+    return rows[0] ? toRsvp(rows[0]) : null;
+  }
+
+  async findRsvpByInvite(inviteId: number): Promise<Rsvp | null> {
+    const { rows } = await this.pool.query(
+      'SELECT * FROM rsvps WHERE invite_id = $1 ORDER BY created_at DESC LIMIT 1', [inviteId],
+    );
+    return rows[0] ? toRsvp(rows[0]) : null;
+  }
+
+  async listInvites(): Promise<Invite[]> {
+    const { rows } = await this.pool.query(
+      `SELECT i.*, r.id AS rsvp_id, r.attending AS rsvp_attending
+       FROM invites i LEFT JOIN LATERAL (
+         SELECT id, attending FROM rsvps WHERE invite_id = i.id ORDER BY created_at DESC LIMIT 1
+       ) r ON TRUE ORDER BY i.name`,
+    );
+    return rows.map(toInvite);
+  }
+
+  async getInvite(id: number): Promise<Invite | null> {
+    const { rows } = await this.pool.query(
+      `SELECT i.*, r.id AS rsvp_id, r.attending AS rsvp_attending
+       FROM invites i LEFT JOIN LATERAL (
+         SELECT id, attending FROM rsvps WHERE invite_id = i.id ORDER BY created_at DESC LIMIT 1
+       ) r ON TRUE WHERE i.id = $1`, [id],
+    );
+    return rows[0] ? toInvite(rows[0]) : null;
+  }
+
+  async createInvite(input: InviteInput): Promise<Invite> {
+    const { rows } = await this.pool.query(
+      'INSERT INTO invites (name, contact, party_size) VALUES ($1, $2, $3) RETURNING *',
+      [input.name, input.contact, input.partySize],
+    );
+    return toInvite(rows[0]);
+  }
+
+  async updateInvite(id: number, input: InviteInput): Promise<Invite | null> {
+    const { rows } = await this.pool.query(
+      'UPDATE invites SET name=$2, contact=$3, party_size=$4 WHERE id=$1 RETURNING *',
+      [id, input.name, input.contact, input.partySize],
+    );
+    return rows[0] ? this.getInvite(id) : null;
+  }
+
+  async deleteInvite(id: number): Promise<boolean> {
+    const { rowCount } = await this.pool.query('DELETE FROM invites WHERE id = $1', [id]);
+    return (rowCount ?? 0) > 0;
+  }
+
+  async importInvites(inputs: InviteInput[]): Promise<Invite[]> {
+    const created: Invite[] = [];
+    for (const input of inputs) created.push(await this.createInvite(input));
+    return created;
   }
 
   async swapGuests(aId: number, bId: number): Promise<[Rsvp, Rsvp] | null> {

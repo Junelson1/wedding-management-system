@@ -6,6 +6,8 @@ import {
   type FaqInput,
   type FaqItem,
   type GalleryInput,
+  type Invite,
+  type InviteInput,
   type GalleryItem,
   type Repo,
   type Rsvp,
@@ -28,13 +30,15 @@ class InMemoryRepo implements Repo {
   story: StoryEntry[] = [];
   faqs: FaqItem[] = [];
   wishes: Wish[] = [];
+  invites: Invite[] = [];
   private nextId = 1;
 
   async getSettings() { return { ...this.settings }; }
   async updateSettings(s: Settings) { this.settings = { ...s }; return this.getSettings(); }
   async createRsvp(input: RsvpInput): Promise<Rsvp> {
     const rsvp: Rsvp = {
-      id: this.nextId++, ...input, tableId: null, seatNumber: null,
+      id: this.nextId++, ...input, inviteId: input.inviteId ?? null,
+      tableId: null, seatNumber: null, checkedInAt: null,
       createdAt: new Date().toISOString(),
     };
     this.rsvps.push(rsvp);
@@ -84,6 +88,46 @@ class InMemoryRepo implements Repo {
     r.tableId = tableId;
     r.seatNumber = tableId === null ? null : seatNumber;
     return { ...r };
+  }
+  async setCheckedIn(rsvpId: number, checkedIn: boolean) {
+    const r = await this.getRsvp(rsvpId); if (!r) return null;
+    r.checkedInAt = checkedIn ? new Date().toISOString() : null;
+    return { ...r };
+  }
+  async findRsvpByInvite(inviteId: number) {
+    return this.rsvps.find((r) => r.inviteId === inviteId) ?? null;
+  }
+  private withStatus(i: Invite): Invite {
+    const r = this.rsvps.find((x) => x.inviteId === i.id);
+    return { ...i, respondedAttending: r ? r.attending : null, rsvpId: r ? r.id : null };
+  }
+  async listInvites() { return this.invites.map((i) => this.withStatus(i)); }
+  async getInvite(id: number) {
+    const i = this.invites.find((x) => x.id === id);
+    return i ? this.withStatus(i) : null;
+  }
+  async createInvite(input: InviteInput): Promise<Invite> {
+    const invite: Invite = {
+      id: this.nextId++, ...input, createdAt: new Date().toISOString(),
+      respondedAttending: null, rsvpId: null,
+    };
+    this.invites.push(invite);
+    return { ...invite };
+  }
+  async updateInvite(id: number, input: InviteInput) {
+    const i = this.invites.find((x) => x.id === id); if (!i) return null;
+    Object.assign(i, input);
+    return this.withStatus(i);
+  }
+  async deleteInvite(id: number) {
+    const before = this.invites.length;
+    this.invites = this.invites.filter((i) => i.id !== id);
+    return this.invites.length < before;
+  }
+  async importInvites(inputs: InviteInput[]) {
+    const out: Invite[] = [];
+    for (const input of inputs) out.push(await this.createInvite(input));
+    return out;
   }
   async swapGuests(aId: number, bId: number) {
     const a = await this.getRsvp(aId); const b = await this.getRsvp(bId);
@@ -433,5 +477,65 @@ describe('wishes wall', () => {
     expect(adminList.body).toHaveLength(1);
     expect((await request(app).delete(`/api/admin/wishes/${wish.id}`).set(auth())).status).toBe(204);
     expect(repo.wishes).toHaveLength(0);
+  });
+});
+
+describe('invites, check-in and health', () => {
+  it('serves /health for keep-alive pings', async () => {
+    const res = await request(app).get('/health');
+    expect(res.status).toBe(200);
+    expect(res.body.ok).toBe(true);
+  });
+
+  it('imports invites and tracks who has not replied', async () => {
+    const res = await request(app).post('/api/admin/invites/import').set(auth()).send({
+      rows: [
+        { name: 'Aunt May', contact: '+628123', partySize: 2 },
+        { name: 'Uncle Ben', contact: '', partySize: 1 },
+      ],
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.imported).toBe(2);
+    expect((await request(app).post('/api/admin/invites/import').set(auth())
+      .send({ rows: [{ name: '', partySize: 1 }] })).status).toBe(400);
+    const list = await request(app).get('/api/admin/invites').set(auth());
+    expect(list.body).toHaveLength(2);
+    expect(list.body.every((i: Invite) => i.respondedAttending === null)).toBe(true);
+  });
+
+  it('locks party size to the invitation and updates instead of duplicating', async () => {
+    const invite = await repo.createInvite({ name: 'Aunt May', contact: '', partySize: 2 });
+    const first = await request(app).post('/api/rsvps').send({
+      inviteId: invite.id, name: 'Aunt May', attending: true, partySize: 9,
+    });
+    expect(first.status).toBe(201);
+    expect(repo.rsvps).toHaveLength(1);
+    expect(repo.rsvps[0].partySize).toBe(2);
+    const table = await repo.createTable('Table 3', 10);
+    await repo.assignGuest(repo.rsvps[0].id, table.id, 1);
+    const second = await request(app).post('/api/rsvps').send({
+      inviteId: invite.id, name: 'Aunt May', attending: true, partySize: 2,
+    });
+    expect(repo.rsvps).toHaveLength(1);
+    expect(second.body.tableName).toBe('Table 3');
+    const list = await request(app).get('/api/admin/invites').set(auth());
+    expect(list.body[0].respondedAttending).toBe(true);
+    expect((await request(app).post('/api/rsvps')
+      .send({ inviteId: 9999, name: 'X', attending: true, partySize: 1 })).status).toBe(400);
+  });
+
+  it('marks guests checked in and back out', async () => {
+    const guest = await repo.createRsvp({
+      name: 'Guest', contact: '', attending: true, partySize: 1,
+      mealPreference: 'No preference', notes: '',
+    });
+    const inRes = await request(app).post(`/api/admin/rsvps/${guest.id}/checkin`)
+      .set(auth()).send({ checkedIn: true });
+    expect(inRes.body.checkedInAt).toBeTruthy();
+    const outRes = await request(app).post(`/api/admin/rsvps/${guest.id}/checkin`)
+      .set(auth()).send({ checkedIn: false });
+    expect(outRes.body.checkedInAt).toBeNull();
+    expect((await request(app).post('/api/admin/rsvps/9999/checkin')
+      .set(auth()).send({})).status).toBe(404);
   });
 });
