@@ -309,7 +309,7 @@ img { max-width: 100%; }
   content: ''; position: absolute; inset: 5px;
   border: 1px solid rgba(194, 161, 92, 0.55); border-radius: 50%;
 }
-.monogram.small { width: 68px; height: 68px; font-size: 1.05rem; margin-bottom: 1.1rem; }
+.monogram.small { width: 84px; height: 84px; font-size: 1.05rem; margin-bottom: 1.1rem; }
 .hero .monogram {
   width: clamp(48px, 8svh, 76px); height: clamp(48px, 8svh, 76px);
   font-size: clamp(0.95rem, 2svh, 1.2rem);

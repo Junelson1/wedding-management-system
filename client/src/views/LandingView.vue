@@ -410,7 +410,7 @@ onMounted(() => {
     <section id="rsvp" class="section">
       <div class="reply-card" v-reveal>
         <div v-if="done" class="thanks">
-          <div class="monogram small" aria-hidden="true"><span>{{ monogram }}</span></div>
+          <div class="monogram small monogram-image" aria-hidden="true"><img :src="monogramImage" alt="" /></div>
           <p class="script">{{ t.merci }}</p>
           <h2>{{ t.thanksHeading(form.name) }}</h2>
           <p v-if="form.attending">{{ t.thanksAttending }}</p>
@@ -510,7 +510,7 @@ onMounted(() => {
     </section>
 
     <footer class="site-footer">
-      <div class="monogram small" aria-hidden="true"><span>{{ monogram }}</span></div>
+      <div class="monogram small monogram-image" aria-hidden="true"><img :src="monogramImage" alt="" /></div>
       <p class="footer-names">{{ settings?.coupleNames || t.ourWedding }}</p>
       <p v-if="settings?.weddingDate" class="footer-date">{{ settings.weddingDate }}</p>
     </footer>
