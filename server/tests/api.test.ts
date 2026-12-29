@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { PgRepo } from '../src/repo.js';
 import {
   DEFAULT_SETTINGS,
   type FaqInput,
@@ -554,6 +555,32 @@ describe('invites, check-in and health', () => {
     });
     expect(res.status).toBe(201);
     expect(repo.rsvps[0].partySize).toBe(3);
+  });
+
+  it('creates an invite when invites.id has no database default (live TEXT id)', async () => {
+    // Regression: live Neon has invites.id TEXT PRIMARY KEY with no default,
+    // unlike the repo schema's SERIAL. The plain insert fails 23502 on id;
+    // PgRepo must retry supplying the next numeric id explicitly.
+    const calls: string[] = [];
+    const pool = {
+      query: async (sql: string) => {
+        calls.push(sql);
+        if (calls.length === 1) {
+          throw Object.assign(new Error('null value in column "id"'), { code: '23502', column: 'id' });
+        }
+        return {
+          rows: [{
+            id: '1', name: 'Aunt May', contact: '', party_size: 2,
+            created_at: new Date().toISOString(),
+          }],
+        };
+      },
+    };
+    const pgRepo = new PgRepo(pool as never);
+    const invite = await pgRepo.createInvite({ name: 'Aunt May', contact: '', partySize: 2 });
+    expect(invite.id).toBe(1);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toContain('INSERT INTO invites (id, name, contact, party_size)');
   });
 
   it('marks guests checked in and back out', async () => {

@@ -196,11 +196,39 @@ export class PgRepo implements Repo {
   }
 
   async createInvite(input: InviteInput): Promise<Invite> {
-    const { rows } = await this.pool.query(
-      'INSERT INTO invites (name, contact, party_size) VALUES ($1, $2, $3) RETURNING *',
-      [input.name, input.contact, input.partySize],
-    );
-    return toInvite(rows[0]);
+    try {
+      const { rows } = await this.pool.query(
+        'INSERT INTO invites (name, contact, party_size) VALUES ($1, $2, $3) RETURNING *',
+        [input.name, input.contact, input.partySize],
+      );
+      return toInvite(rows[0]);
+    } catch (err) {
+      // The live Neon database was migrated with invites.id as TEXT PRIMARY KEY
+      // and no default (instead of this repo's SERIAL), so the insert above
+      // fails with 23502 (not-null violation on id) and the admin UI showed
+      // "Something went wrong." for every invite. Fall back to supplying the
+      // next numeric id explicitly so creation works on either schema.
+      const pgErr = err as { code?: string; column?: string };
+      if (pgErr.code !== '23502' || (pgErr.column && pgErr.column !== 'id')) throw err;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        try {
+          const { rows } = await this.pool.query(
+            `INSERT INTO invites (id, name, contact, party_size)
+             VALUES (
+               (SELECT (COALESCE(MAX(CASE WHEN id ~ '^[0-9]+$' THEN id::bigint ELSE 0 END), 0) + 1)::text
+                  FROM invites),
+               $1, $2, $3
+             ) RETURNING *`,
+            [input.name, input.contact, input.partySize],
+          );
+          return toInvite(rows[0]);
+        } catch (retryErr) {
+          // Concurrent creates can pick the same next id; retry on conflict.
+          if ((retryErr as { code?: string }).code !== '23505' || attempt === 4) throw retryErr;
+        }
+      }
+      throw err;
+    }
   }
 
   async updateInvite(id: number, input: InviteInput): Promise<Invite | null> {
