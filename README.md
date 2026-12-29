@@ -6,7 +6,7 @@ A deployable wedding website with:
   - Full-screen hero with monogram, floral ornament, stacked couple names, date, venue, the real couple photo cutout (`client/hero.png`) as background figures over falling petals (admin hero photo overrides; dummy 2D illustration still fills gallery/story/venue placeholders) and a live **countdown**
   - **Love story** timeline, **photo gallery** (with lightbox; dummy couple illustration tiles until real photos are added), **rundown** / order of events
   - **Venue** with address and Maps link, **dress code**, **gift / angpao** info, **FAQ**
-  - **RSVP reply card** (name, phone/email, attending yes/no, party size, meal preference, notes, optional wish), saved to PostgreSQL
+  - **RSVP reply card** (name, phone/email, attending yes/no, party size capped at 2 total (guest +1), meal preference, notes, optional wish), saved to PostgreSQL
   - **Wishes wall** — guests can leave a wish with their RSVP or separately
   - **English / Bahasa Indonesia** language switcher (EN | ID pill in the nav, remembered per guest; UI text translates, admin-entered content stays as entered, admin stays English)
   - Sections with no content yet (story, rundown, FAQ, gift info) stay hidden until filled in
@@ -76,7 +76,7 @@ the new code; until it runs, the landing's content sections cannot load.
   import a CSV (`Name,Contact,Party size`, header optional; file or paste).
   Each invite gets a link like `/?guest=Aunt%20May&party=2&invite=3` — the
   landing greets them by name, pre-fills the RSVP, and locks party size to
-  the invitation (enforced on the server too; re-submitting updates their
+  the invitation (maximum 2 total, guest +1) (enforced on the server too; re-submitting updates their
   reply instead of duplicating it, and the thank-you screen shows their
   table once seated).
 - **WhatsApp sharing**: per invite, copy the link, copy a ready bilingual

@@ -1,5 +1,8 @@
 import { MEAL_OPTIONS, type InviteInput, type Rsvp, type RsvpInput, type WeddingTable } from './types.js';
 
+/** Maximum guests per RSVP/invitation, including the invited guest (+1). */
+export const MAX_PARTY_SIZE = 2;
+
 export function validateRsvp(body: unknown): { ok: true; value: RsvpInput } | { ok: false; error: string } {
   const b = (body ?? {}) as Record<string, unknown>;
   const name = typeof b.name === 'string' ? b.name.trim() : '';
@@ -9,9 +12,12 @@ export function validateRsvp(body: unknown): { ok: true; value: RsvpInput } | { 
   if (contact.length > 160) return { ok: false, error: 'Phone or email must be at most 160 characters.' };
   const attending = b.attending !== false;
   let partySize = Number(b.partySize ?? 1);
-  if (!Number.isInteger(partySize) || partySize < 1 || partySize > 20) {
-    return { ok: false, error: 'Party size must be a whole number between 1 and 20.' };
+  if (!Number.isInteger(partySize) || partySize < 1) {
+    return { ok: false, error: `Party size must be a whole number between 1 and ${MAX_PARTY_SIZE}.` };
   }
+  // Hard cap: guest + one. Clamp rather than reject so older invite links
+  // (party > 2) still submit successfully at the new limit.
+  partySize = Math.min(partySize, MAX_PARTY_SIZE);
   if (!attending) partySize = 1;
   // Declined guests need no meal/notes (allergies, song requests) — store empty.
   const mealPreference = !attending
@@ -177,9 +183,10 @@ export function validateInvite(body: unknown): { ok: true; value: InviteInput } 
   const contact = typeof b.contact === 'string' ? b.contact.trim() : '';
   if (!name || name.length > 120) return { ok: false, error: 'Invite name is required (max 120 characters).' };
   if (contact.length > 160) return { ok: false, error: 'Contact must be at most 160 characters.' };
-  const partySize = Number(b.partySize ?? 1);
-  if (!Number.isInteger(partySize) || partySize < 1 || partySize > 20) {
-    return { ok: false, error: 'Party size must be a whole number between 1 and 20.' };
+  const rawPartySize = Number(b.partySize ?? 1);
+  if (!Number.isInteger(rawPartySize) || rawPartySize < 1) {
+    return { ok: false, error: `Party size must be a whole number between 1 and ${MAX_PARTY_SIZE}.` };
   }
+  const partySize = Math.min(rawPartySize, MAX_PARTY_SIZE);
   return { ok: true, value: { name, contact, partySize } };
 }

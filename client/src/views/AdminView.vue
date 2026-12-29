@@ -236,7 +236,7 @@ const saveSettings = () =>
 // --- Invites, WhatsApp sharing, reminders ---
 const notReplied = computed(() => invites.value.filter((i) => i.respondedAttending === null));
 const inviteLink = (i: Invite) =>
-  `${window.location.origin}/?guest=${encodeURIComponent(i.name)}&party=${i.partySize}&invite=${i.id}`;
+  `${window.location.origin}/?guest=${encodeURIComponent(i.name)}&party=${Math.min(i.partySize, 2)}&invite=${i.id}`;
 function inviteMessage(i: Invite, reminder = false) {
   const s = settings.value;
   const lines = reminder
@@ -304,7 +304,7 @@ async function importInvitesFrom(text: string) {
     .map((r) => ({
       name: r[0].trim().slice(0, 120),
       contact: (r[1] ?? '').trim().slice(0, 160),
-      partySize: Math.min(20, Math.max(1, Number(r[2]) || 1)),
+      partySize: Math.min(2, Math.max(1, Number(r[2]) || 1)),
     }));
   if (!rows.length) { error.value = 'No invite rows found. Use: Name,Contact,Party size'; return; }
   await run(() => api.importInvites(rows), `Imported ${rows.length} invite(s).`);
@@ -449,7 +449,7 @@ function logout() {
             @change="editing.attending && !editing.mealPreference && (editing.mealPreference = 'No preference')"
           /> Attending
         </label>
-        <label v-if="editing.attending">Party size <input v-model.number="editing.partySize" type="number" min="1" max="20" /></label>
+        <label v-if="editing.attending">Party size (max 2) <input v-model.number="editing.partySize" type="number" min="1" max="2" /></label>
         <label v-if="editing.attending">
           Meal preference
           <select v-model="editing.mealPreference">
@@ -471,7 +471,7 @@ function logout() {
       <form class="row card" @submit.prevent="addInvite">
         <label>Guest name <input v-model="newInvite.name" required placeholder="Aunt May" /></label>
         <label>WhatsApp / contact <input v-model="newInvite.contact" placeholder="+62…" /></label>
-        <label>Party size <input v-model.number="newInvite.partySize" type="number" min="1" max="20" required /></label>
+        <label>Party size (max 2) <input v-model.number="newInvite.partySize" type="number" min="1" max="2" required /></label>
         <button type="submit">Add invite</button>
       </form>
 
@@ -500,7 +500,7 @@ function logout() {
             <tr v-for="i in invites" :key="i.id">
               <td><input v-model="i.name" aria-label="Guest name" /></td>
               <td><input v-model="i.contact" aria-label="Contact" /></td>
-              <td><input v-model.number="i.partySize" type="number" min="1" max="20" class="seat" aria-label="Party size" /></td>
+              <td><input v-model.number="i.partySize" type="number" min="1" max="2" class="seat" aria-label="Party size" /></td>
               <td>
                 <span v-if="i.respondedAttending === null" class="invite-status waiting">Waiting</span>
                 <span v-else-if="i.respondedAttending" class="invite-status yes">Attending</span>

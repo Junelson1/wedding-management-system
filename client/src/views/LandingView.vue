@@ -123,9 +123,10 @@ function applyInviteParams() {
     form.name = guest;
     wishForm.name = guest;
   }
-  if (Number.isInteger(party) && party >= 1 && party <= 20) {
-    lockedParty.value = party;
-    form.partySize = party;
+  if (Number.isInteger(party) && party >= 1) {
+    // Global cap is 2 total (guest +1), even for older invite links.
+    lockedParty.value = Math.min(party, 2);
+    form.partySize = lockedParty.value;
   }
   if (Number.isInteger(invite) && invite > 0) form.inviteId = invite;
 }
@@ -569,15 +570,15 @@ onMounted(() => {
           <div v-if="form.attending" class="field-row">
             <div class="field">
               <label for="rsvp-party">{{ t.partySize }}</label>
-              <input
+              <select
                 id="rsvp-party"
                 v-model.number="form.partySize"
-                type="number"
-                min="1"
-                :max="lockedParty ?? 20"
-                :readonly="lockedParty !== null"
+                :disabled="lockedParty !== null"
                 required
-              />
+              >
+                <option :value="1">1</option>
+                <option v-if="(lockedParty ?? 2) >= 2" :value="2">2</option>
+              </select>
             </div>
             <div class="field">
               <label for="rsvp-meal">{{ t.mealPreference }}</label>

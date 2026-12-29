@@ -54,9 +54,11 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
         res.status(400).json({ error: 'This invitation link is not recognised.' });
         return;
       }
-      // Personalized link: party size is locked to the invitation.
-      if (value.attending && value.partySize > invite.partySize) {
-        value = { ...value, partySize: invite.partySize };
+      // Personalized link: party size is locked to the invitation, and
+      // never above the global cap of 2 (validateRsvp already clamps).
+      const inviteCap = Math.min(invite.partySize, 2);
+      if (value.attending && value.partySize > inviteCap) {
+        value = { ...value, partySize: inviteCap };
       }
       existing = await repo.findRsvpByInvite(invite.id);
     }
