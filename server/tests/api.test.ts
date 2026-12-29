@@ -262,12 +262,12 @@ describe('public RSVP', () => {
       .send({ name: 'A', contact: 'x', partySize: 1.5 })).status).toBe(400);
   });
 
-  it('caps party size at 2 total (guest +1)', async () => {
+  it('caps party size at 3 total', async () => {
     const res = await request(app).post('/api/rsvps').send({
       name: 'Big Party', contact: 'x', attending: true, partySize: 99,
     });
     expect(res.status).toBe(201);
-    expect(repo.rsvps[0].partySize).toBe(2);
+    expect(repo.rsvps[0].partySize).toBe(3);
   });
 
   it('normalises a declined RSVP party size to 1', async () => {
@@ -398,10 +398,10 @@ describe('seat assignment', () => {
     expect(found.body).toHaveLength(1);
     const edited = await request(app).put(`/api/admin/rsvps/${guest.id}`).set(auth()).send({
       name: 'Guest Renamed', contact: 'g@example.com', attending: true,
-      partySize: 3, mealPreference: 'Non-vegan', notes: '',
+      partySize: 4, mealPreference: 'Non-vegan', notes: '',
     });
-    // Admin edits are capped at 2 total as well.
-    expect(edited.body.partySize).toBe(2);
+    // Admin edits are capped at 3 total as well.
+    expect(edited.body.partySize).toBe(3);
     expect((await request(app).delete(`/api/admin/rsvps/${guest.id}`).set(auth())).status).toBe(204);
     expect(repo.rsvps).toHaveLength(0);
   });
@@ -511,8 +511,8 @@ describe('invites, check-in and health', () => {
       .send({ rows: [{ name: '', partySize: 1 }] })).status).toBe(400);
     const list = await request(app).get('/api/admin/invites').set(auth());
     expect(list.body).toHaveLength(2);
-    // Imported invite party sizes are capped at 2.
-    expect(list.body[0].partySize).toBe(2);
+    // Imported invite party sizes are capped at 3.
+    expect(list.body[0].partySize).toBe(3);
     expect(list.body.every((i: Invite) => i.respondedAttending === null)).toBe(true);
   });
 
@@ -537,23 +537,23 @@ describe('invites, check-in and health', () => {
       .send({ inviteId: 9999, name: 'X', attending: true, partySize: 1 })).status).toBe(400);
   });
 
-  it('caps invite party size at 2 on create and update', async () => {
+  it('caps invite party size at 3 on create and update', async () => {
     const created = await request(app).post('/api/admin/invites').set(auth())
       .send({ name: 'Cousin', contact: '', partySize: 7 });
     expect(created.status).toBe(201);
-    expect(created.body.partySize).toBe(2);
+    expect(created.body.partySize).toBe(3);
     const updated = await request(app).put(`/api/admin/invites/${created.body.id}`).set(auth())
       .send({ name: 'Cousin', contact: '', partySize: 5 });
-    expect(updated.body.partySize).toBe(2);
+    expect(updated.body.partySize).toBe(3);
   });
 
-  it('clamps RSVPs from legacy invites over the cap to 2', async () => {
+  it('clamps RSVPs from legacy invites over the cap to 3', async () => {
     const invite = await repo.createInvite({ name: 'Legacy', contact: '', partySize: 6 });
     const res = await request(app).post('/api/rsvps').send({
       inviteId: invite.id, name: 'Legacy', attending: true, partySize: 6,
     });
     expect(res.status).toBe(201);
-    expect(repo.rsvps[0].partySize).toBe(2);
+    expect(repo.rsvps[0].partySize).toBe(3);
   });
 
   it('marks guests checked in and back out', async () => {

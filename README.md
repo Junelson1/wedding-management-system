@@ -6,7 +6,7 @@ A deployable wedding website with:
   - Full-screen hero with monogram, floral ornament, stacked couple names, date, venue, the real couple photo cutout (`client/hero.png`) as background figures over falling petals (admin hero photo overrides; dummy 2D illustration still fills gallery/story/venue placeholders) and a live **countdown**
   - **Love story** timeline, **photo gallery** (with lightbox; dummy couple illustration tiles until real photos are added), **rundown** / order of events
   - **Venue** with address and Maps link, **dress code**, **gift / angpao** info, **FAQ**
-  - **RSVP reply card** (name, phone/email, attending yes/no, party size capped at 2 total (guest +1), meal preference, notes, optional wish), saved to PostgreSQL
+  - **RSVP reply card** (name, phone/email, attending yes/no, party size capped at 3 total, meal preference, notes, optional wish), saved to PostgreSQL
   - **Wishes wall** — guests can leave a wish with their RSVP or separately
   - **English / Bahasa Indonesia** language switcher (EN | ID pill in the nav, remembered per guest; UI text translates, admin-entered content stays as entered, admin stays English)
   - Sections with no content yet (story, rundown, FAQ, gift info) stay hidden until filled in
@@ -83,8 +83,8 @@ the new code; until it runs, the landing's content sections cannot load.
   (EN/ID) WhatsApp message, or open WhatsApp directly when the contact is a
   phone number. The Invites tab lists who has **not replied yet** with
   one-tap reminder text / WhatsApp reminder.
-- **Guest extras**: Add to Calendar (Google Calendar link + downloadable
-  `.ics`), Get Directions (Google Maps; uses the Maps link if set, else the
+- **Guest extras**: one Add to Calendar button (opens the right calendar
+  for the guest's device), Get Directions (Google Maps; uses the Maps link if set, else the
   venue/address), parking info (Admin → Settings), a music toggle (soft
   instrumental generated in the browser with WebAudio — no audio file), and
   gentle RSVP-deadline copy (still accepts replies after the date).

@@ -124,8 +124,8 @@ function applyInviteParams() {
     wishForm.name = guest;
   }
   if (Number.isInteger(party) && party >= 1) {
-    // Global cap is 2 total (guest +1), even for older invite links.
-    lockedParty.value = Math.min(party, 2);
+    // Global cap is 3 total, even for older invite links.
+    lockedParty.value = Math.min(party, 3);
     form.partySize = lockedParty.value;
   }
   if (Number.isInteger(invite) && invite > 0) form.inviteId = invite;
@@ -176,6 +176,18 @@ const googleCalendarUrl = computed(() => {
   });
   return `https://calendar.google.com/calendar/render?${q.toString()}`;
 });
+function addToCalendar() {
+  // One button, no jargon: Apple devices get a calendar file their
+  // Calendar app opens directly; everyone else gets Google Calendar.
+  const ua = navigator.userAgent;
+  const isApple = /iPhone|iPad|iPod|Macintosh/.test(ua)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!isApple && googleCalendarUrl.value) {
+    window.open(googleCalendarUrl.value, '_blank', 'noopener');
+    return;
+  }
+  downloadIcs();
+}
 function downloadIcs() {
   const ev = calendarEvent.value;
   if (!ev) return;
@@ -376,9 +388,7 @@ onMounted(() => {
         </div>
         <a class="btn-lux" href="#rsvp">{{ t.replyButton }}</a>
         <div v-if="calendarEvent" class="calendar-row">
-          <span class="eyebrow">{{ t.addToCalendar }}</span>
-          <a class="btn-outline small" :href="googleCalendarUrl" target="_blank" rel="noopener">{{ t.googleCalendar }}</a>
-          <button type="button" class="btn-outline small" @click="downloadIcs">{{ t.downloadIcs }}</button>
+          <button type="button" class="btn-outline small" @click="addToCalendar">{{ t.addToCalendar }}</button>
         </div>
         <p v-if="settings?.rsvpDeadline" class="deadline">{{ t.deadline(settings.rsvpDeadline) }}</p>
         <p v-if="deadlinePassed" class="deadline">{{ t.deadlinePassed }}</p>
@@ -577,7 +587,8 @@ onMounted(() => {
                 required
               >
                 <option :value="1">1</option>
-                <option v-if="(lockedParty ?? 2) >= 2" :value="2">2</option>
+                <option v-if="(lockedParty ?? 3) >= 2" :value="2">2</option>
+                <option v-if="(lockedParty ?? 3) >= 3" :value="3">3</option>
               </select>
             </div>
             <div class="field">

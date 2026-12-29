@@ -1,7 +1,7 @@
 import { MEAL_OPTIONS, type InviteInput, type Rsvp, type RsvpInput, type WeddingTable } from './types.js';
 
 /** Maximum guests per RSVP/invitation, including the invited guest (+1). */
-export const MAX_PARTY_SIZE = 2;
+export const MAX_PARTY_SIZE = 3;
 
 export function validateRsvp(body: unknown): { ok: true; value: RsvpInput } | { ok: false; error: string } {
   const b = (body ?? {}) as Record<string, unknown>;
@@ -16,7 +16,7 @@ export function validateRsvp(body: unknown): { ok: true; value: RsvpInput } | { 
     return { ok: false, error: `Party size must be a whole number between 1 and ${MAX_PARTY_SIZE}.` };
   }
   // Hard cap: guest + one. Clamp rather than reject so older invite links
-  // (party > 2) still submit successfully at the new limit.
+  // (party > 3) still submit successfully at the new limit.
   partySize = Math.min(partySize, MAX_PARTY_SIZE);
   if (!attending) partySize = 1;
   // Declined guests need no meal/notes (allergies, song requests) — store empty.

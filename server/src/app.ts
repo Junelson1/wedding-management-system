@@ -55,8 +55,8 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
         return;
       }
       // Personalized link: party size is locked to the invitation, and
-      // never above the global cap of 2 (validateRsvp already clamps).
-      const inviteCap = Math.min(invite.partySize, 2);
+      // never above the global cap of 3 (validateRsvp already clamps).
+      const inviteCap = Math.min(invite.partySize, 3);
       if (value.attending && value.partySize > inviteCap) {
         value = { ...value, partySize: inviteCap };
       }
