@@ -48,6 +48,8 @@ export interface Invite {
   name: string;
   contact: string;
   partySize: number;
+  /** Signed link token (invite id only; name/party stay server-side). */
+  inviteToken: string;
   createdAt: string;
   respondedAttending: boolean | null;
   rsvpId: number | null;
@@ -82,6 +84,8 @@ export const api = {
   content: () => request<PublicContent>('/api/content'),
   submitWish: (name: string, message: string) =>
     request<Wish>('/api/wishes', { method: 'POST', body: JSON.stringify({ name, message }) }),
+  inviteByToken: (token: string) =>
+    request<{ name: string; partySize: number }>(`/api/invite?token=${encodeURIComponent(token)}`),
   submitRsvp: (body: unknown) =>
     request<{ id: number; attending: boolean; tableName: string | null; seatNumber: number | null }>('/api/rsvps', { method: 'POST', body: JSON.stringify(body) }),
   login: (password: string) =>

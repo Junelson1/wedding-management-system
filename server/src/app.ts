@@ -3,7 +3,8 @@ import jwt from 'jsonwebtoken';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { Repo, Settings } from './types.js';
+import type { AdminInvite, Invite, Repo, Settings } from './types.js';
+import { signInviteToken, verifyInviteToken } from './invite-token.js';
 import {
   checkAssignment, checkSwap, tableOccupancy, toCsv, validateFaq, validateGallery,
   validateInvite, validateRsvp, validateRundown, validateStory, validateWish,
@@ -35,9 +36,28 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
   // Keep-alive / uptime ping (Render free tier sleeps when idle).
   app.get('/health', (_req, res) => { res.json({ ok: true }); });
 
+  const withToken = (invite: Invite): AdminInvite => ({
+    ...invite,
+    inviteToken: signInviteToken(invite.id, opts.jwtSecret),
+  });
+
   // ---- Public ----
   app.get('/api/config', wrap(async (_req, res) => {
     res.json(await repo.getSettings());
+  }));
+
+  // Personalized invite lookup for /?invite=<signed token>. The token
+  // carries only the invite id; name and party size come from the
+  // database. Tampered, unsigned or legacy links get a plain 404 and
+  // the landing falls back to a normal (unlocked, cap 3) RSVP.
+  app.get('/api/invite', wrap(async (req, res) => {
+    const inviteId = verifyInviteToken(req.query.token, opts.jwtSecret);
+    const invite = inviteId ? await repo.getInvite(inviteId) : null;
+    if (!invite) {
+      res.status(404).json({ error: 'This invitation link is not recognised.' });
+      return;
+    }
+    res.json({ name: invite.name, partySize: Math.min(invite.partySize, 3) });
   }));
 
   app.post('/api/rsvps', wrap(async (req, res) => {
@@ -48,12 +68,20 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
     }
     let value = result.value;
     let existing = null;
-    if (value.inviteId) {
-      const invite = await repo.getInvite(value.inviteId);
+    // Only a signed invite token links an RSVP to an invitation. Any
+    // inviteId/guest/party values a guest puts in the URL or request
+    // body are ignored, so they cannot claim another name or a bigger
+    // party; without a genuine token this is a plain RSVP (cap 3).
+    value = { ...value, inviteId: null };
+    const inviteToken = (req.body as { inviteToken?: unknown })?.inviteToken;
+    if (typeof inviteToken === 'string' && inviteToken) {
+      const inviteId = verifyInviteToken(inviteToken, opts.jwtSecret);
+      const invite = inviteId ? await repo.getInvite(inviteId) : null;
       if (!invite) {
         res.status(400).json({ error: 'This invitation link is not recognised.' });
         return;
       }
+      value = { ...value, inviteId: invite.id };
       // Personalized link: party size is locked to the invitation, and
       // never above the global cap of 3 (validateRsvp already clamps).
       const inviteCap = Math.min(invite.partySize, 3);
@@ -211,7 +239,7 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
 
   // ---- Admin invites (personalized links / not-replied list) ----
   app.get('/api/admin/invites', wrap(async (_req, res) => {
-    res.json(await repo.listInvites());
+    res.json((await repo.listInvites()).map(withToken));
   }));
   app.post('/api/admin/invites/import', wrap(async (req, res) => {
     const rows = (req.body as { rows?: unknown })?.rows;
@@ -230,14 +258,14 @@ export function createApp(repo: Repo, opts: AppOptions): express.Express {
   app.post('/api/admin/invites', wrap(async (req, res) => {
     const r = validateInvite(req.body);
     if (!r.ok) { res.status(400).json({ error: r.error }); return; }
-    res.status(201).json(await repo.createInvite(r.value));
+    res.status(201).json(withToken(await repo.createInvite(r.value)));
   }));
   app.put('/api/admin/invites/:id', wrap(async (req, res) => {
     const r = validateInvite(req.body);
     if (!r.ok) { res.status(400).json({ error: r.error }); return; }
     const updated = await repo.updateInvite(Number(req.params.id), r.value);
     if (!updated) { res.status(404).json({ error: 'Invite not found.' }); return; }
-    res.json(updated);
+    res.json(withToken(updated));
   }));
   app.delete('/api/admin/invites/:id', wrap(async (req, res) => {
     const ok = await repo.deleteInvite(Number(req.params.id));

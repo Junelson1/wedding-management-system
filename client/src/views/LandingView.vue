@@ -31,7 +31,7 @@ const done = ref(false);
 const error = ref('');
 const submitting = ref(false);
 const form = reactive({
-  inviteId: null as number | null,
+  inviteToken: '',
   name: '',
   contact: '',
   attending: true,
@@ -108,27 +108,28 @@ const vReveal = {
   },
 };
 
-// Personalized invite link: ?guest=Name&party=N&invite=ID pre-fills the
-// name and locks the party size to the invitation.
+// Personalized invite link: /?invite=<signed token>. The token carries
+// only the invite id; the server verifies its signature and returns the
+// guest name and party size from the database, so editing the URL
+// cannot change who the invitation is for or how many seats it allows.
+// Legacy ?guest=&party= links are ignored (plain RSVP, cap 3).
 const wishForm = reactive({ name: '', message: '' });
 const invitedName = ref('');
 const lockedParty = ref<number | null>(null);
-function applyInviteParams() {
-  const q = new URLSearchParams(window.location.search);
-  const guest = q.get('guest')?.trim().slice(0, 120);
-  const party = Number(q.get('party'));
-  const invite = Number(q.get('invite'));
-  if (guest) {
-    invitedName.value = guest;
-    form.name = guest;
-    wishForm.name = guest;
-  }
-  if (Number.isInteger(party) && party >= 1) {
-    // Global cap is 3 total, even for older invite links.
-    lockedParty.value = Math.min(party, 3);
+async function applyInviteParams() {
+  const token = new URLSearchParams(window.location.search).get('invite')?.trim();
+  if (!token) return;
+  try {
+    const invite = await api.inviteByToken(token);
+    form.inviteToken = token;
+    invitedName.value = invite.name;
+    form.name = invite.name;
+    wishForm.name = invite.name;
+    lockedParty.value = Math.min(Math.max(invite.partySize, 1), 3);
     form.partySize = lockedParty.value;
+  } catch {
+    // Tampered/unknown link: no greeting or lock, normal RSVP still works.
   }
-  if (Number.isInteger(invite) && invite > 0) form.inviteId = invite;
 }
 
 const musicPlaying = ref(false);

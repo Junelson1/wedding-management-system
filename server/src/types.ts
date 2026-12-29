@@ -42,6 +42,11 @@ export interface Invite {
   rsvpId: number | null;
 }
 
+/** Invite as returned to the admin, with its signed link token. */
+export interface AdminInvite extends Invite {
+  inviteToken: string;
+}
+
 export interface InviteInput {
   name: string;
   contact: string;

@@ -518,24 +518,67 @@ describe('invites, check-in and health', () => {
   });
 
   it('locks party size to the invitation and updates instead of duplicating', async () => {
-    const invite = await repo.createInvite({ name: 'Aunt May', contact: '', partySize: 2 });
+    const created = await request(app).post('/api/admin/invites').set(auth())
+      .send({ name: 'Aunt May', contact: '', partySize: 2 });
+    const inviteToken = created.body.inviteToken as string;
+    expect(inviteToken).toBeTruthy();
+    // The token carries only the invite id — no name or party size.
+    expect(inviteToken).not.toContain('Aunt');
+    const lookup = await request(app).get(`/api/invite?token=${encodeURIComponent(inviteToken)}`);
+    expect(lookup.status).toBe(200);
+    expect(lookup.body).toEqual({ name: 'Aunt May', partySize: 2 });
     const first = await request(app).post('/api/rsvps').send({
-      inviteId: invite.id, name: 'Aunt May', attending: true, partySize: 9,
+      inviteToken, name: 'Aunt May', attending: true, partySize: 9,
     });
     expect(first.status).toBe(201);
     expect(repo.rsvps).toHaveLength(1);
     expect(repo.rsvps[0].partySize).toBe(2);
+    expect(repo.rsvps[0].inviteId).toBe(created.body.id);
     const table = await repo.createTable('Table 3', 10);
     await repo.assignGuest(repo.rsvps[0].id, table.id, 1);
     const second = await request(app).post('/api/rsvps').send({
-      inviteId: invite.id, name: 'Aunt May', attending: true, partySize: 2,
+      inviteToken, name: 'Aunt May', attending: true, partySize: 2,
     });
     expect(repo.rsvps).toHaveLength(1);
     expect(second.body.tableName).toBe('Table 3');
     const list = await request(app).get('/api/admin/invites').set(auth());
     expect(list.body[0].respondedAttending).toBe(true);
-    expect((await request(app).post('/api/rsvps')
-      .send({ inviteId: 9999, name: 'X', attending: true, partySize: 1 })).status).toBe(400);
+    expect(list.body[0].inviteToken).toBe(inviteToken);
+  });
+
+  it('rejects tampered or unsigned invite tokens', async () => {
+    const created = await request(app).post('/api/admin/invites').set(auth())
+      .send({ name: 'Aunt May', contact: '', partySize: 1 });
+    const inviteToken = created.body.inviteToken as string;
+    const [payload, sig] = inviteToken.split('.');
+    // Forged payload pointing at another id, keeping the old signature.
+    const forgedPayload = Buffer.from(JSON.stringify({ v: 1, id: 9999 })).toString('base64url');
+    const tampered = [
+      `${forgedPayload}.${sig}`,
+      `${payload}.${sig.slice(0, -1)}${sig.endsWith('A') ? 'B' : 'A'}`,
+      String(created.body.id), // unsigned legacy id
+      'not-a-token',
+    ];
+    for (const bad of tampered) {
+      expect((await request(app).get(`/api/invite?token=${encodeURIComponent(bad)}`)).status).toBe(404);
+      expect((await request(app).post('/api/rsvps')
+        .send({ inviteToken: bad, name: 'X', attending: true, partySize: 3 })).status).toBe(400);
+    }
+    expect(repo.rsvps).toHaveLength(0);
+  });
+
+  it('ignores legacy guest/party/inviteId values instead of locking to them', async () => {
+    const invite = await repo.createInvite({ name: 'Aunt May', contact: '', partySize: 1 });
+    // Old-style link values (and a raw inviteId in the body) must not
+    // link the RSVP to the invitation or lock the party size; it is a
+    // plain RSVP under the global cap of 3.
+    const res = await request(app).post('/api/rsvps').send({
+      inviteId: invite.id, guest: 'Aunt May', party: 1,
+      name: 'Someone Else', attending: true, partySize: 9,
+    });
+    expect(res.status).toBe(201);
+    expect(repo.rsvps[0].inviteId).toBeNull();
+    expect(repo.rsvps[0].partySize).toBe(3);
   });
 
   it('caps invite party size at 3 on create and update', async () => {
@@ -549,9 +592,10 @@ describe('invites, check-in and health', () => {
   });
 
   it('clamps RSVPs from legacy invites over the cap to 3', async () => {
-    const invite = await repo.createInvite({ name: 'Legacy', contact: '', partySize: 6 });
+    await repo.createInvite({ name: 'Legacy', contact: '', partySize: 6 });
+    const list = await request(app).get('/api/admin/invites').set(auth());
     const res = await request(app).post('/api/rsvps').send({
-      inviteId: invite.id, name: 'Legacy', attending: true, partySize: 6,
+      inviteToken: list.body[0].inviteToken, name: 'Legacy', attending: true, partySize: 6,
     });
     expect(res.status).toBe(201);
     expect(repo.rsvps[0].partySize).toBe(3);

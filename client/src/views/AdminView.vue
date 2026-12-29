@@ -235,8 +235,10 @@ const saveSettings = () =>
 
 // --- Invites, WhatsApp sharing, reminders ---
 const notReplied = computed(() => invites.value.filter((i) => i.respondedAttending === null));
+// Signed token link: no name/party in the URL, so guests cannot edit
+// it into someone else's invitation or a bigger party.
 const inviteLink = (i: Invite) =>
-  `${window.location.origin}/?guest=${encodeURIComponent(i.name)}&party=${Math.min(i.partySize, 3)}&invite=${i.id}`;
+  `${window.location.origin}/?invite=${encodeURIComponent(i.inviteToken)}`;
 function inviteMessage(i: Invite, reminder = false) {
   const s = settings.value;
   const lines = reminder

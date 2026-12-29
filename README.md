@@ -74,11 +74,17 @@ the new code; until it runs, the landing's content sections cannot load.
 
 - **Personalized invite links**: Admin → Invites. Add guests one by one or
   import a CSV (`Name,Contact,Party size`, header optional; file or paste).
-  Each invite gets a link like `/?guest=Aunt%20May&party=2&invite=3` — the
-  landing greets them by name, pre-fills the RSVP, and locks party size to
-  the invitation (maximum 2 total, guest +1) (enforced on the server too; re-submitting updates their
-  reply instead of duplicating it, and the thank-you screen shows their
-  table once seated).
+  Each invite gets a signed link like `/?invite=<token>` — the token
+  carries only the invite id plus an HMAC signature (keyed with
+  `JWT_SECRET`), so the name and party size never appear in the URL and
+  guests cannot edit the link into someone else's invitation or a
+  bigger party. The server verifies the token and loads the name/party
+  from the database; the landing greets them by name, pre-fills the
+  RSVP, and locks party size to the invitation (maximum 3 total,
+  including the guest; enforced on the server too; re-submitting
+  updates their reply instead of duplicating it, and the thank-you
+  screen shows their table once seated). Old `?guest=&party=` links no
+  longer personalize anything — they just open the normal RSVP.
 - **WhatsApp sharing**: per invite, copy the link, copy a ready bilingual
   (EN/ID) WhatsApp message, or open WhatsApp directly when the contact is a
   phone number. The Invites tab lists who has **not replied yet** with
